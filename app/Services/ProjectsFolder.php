@@ -19,11 +19,7 @@ class ProjectsFolder
 
     public function default(): string
     {
-        $path = (string) config('ownshell.default_projects_root');
-
-        File::ensureDirectoryExists($path);
-
-        return (string) realpath($path);
+        return (string) config('ownshell.default_projects_root');
     }
 
     public function current(): string
@@ -31,58 +27,21 @@ class ProjectsFolder
         return $this->selected() ?? $this->default();
     }
 
-    public function select(string $path): void
+    public function useDefault(): void
     {
-        $this->settings->put(self::KEY, $this->allowed($path));
+        File::ensureDirectoryExists($this->default());
+
+        $this->settings->put(self::KEY, (string) realpath($this->default()));
     }
 
-    /**
-     * The sub folders of a path, falling back to the current folder.
-     *
-     * @return array{path: string, parent: ?string, folders: list<string>, bases: list<string>}
-     */
-    public function browse(string $path): array
+    public function useCustom(string $path): void
     {
-        try {
-            $path = $this->allowed($path ?: $this->current());
-        } catch (PathNotAllowed) {
-            $path = $this->default();
+        $real = str_starts_with($path, '/') && ! str_contains($path, "\0") ? realpath($path) : false;
+
+        if ($real === false || $real === '/' || ! is_dir($real)) {
+            throw new PathNotAllowed('Enter the full path of an existing folder that OwnShell can see.');
         }
 
-        try {
-            $parent = $this->allowed(dirname($path));
-        } catch (PathNotAllowed) {
-            $parent = null;
-        }
-
-        $folders = array_values(array_filter(File::directories($path), fn (string $directory) => ! is_link($directory)));
-        natcasesort($folders);
-
-        return ['path' => $path, 'parent' => $parent, 'folders' => array_values($folders), 'bases' => $this->bases()];
-    }
-
-    /** @return list<string> */
-    public function bases(): array
-    {
-        $mounted = realpath((string) config('ownshell.browse_root')) ?: null;
-        $bases = array_filter([$this->default(), $mounted], fn (?string $base) => $base !== null && $base !== '/');
-
-        return array_values(array_unique($bases));
-    }
-
-    /** Resolve a folder, refusing anything outside the folders that can be browsed. */
-    public function allowed(string $path): string
-    {
-        $real = str_contains($path, "\0") ? false : realpath($path);
-
-        if ($real !== false && is_dir($real)) {
-            foreach ($this->bases() as $base) {
-                if ($real === $base || str_starts_with($real, $base.'/')) {
-                    return $real;
-                }
-            }
-        }
-
-        throw new PathNotAllowed('This folder can not be used.');
+        $this->settings->put(self::KEY, $real);
     }
 }

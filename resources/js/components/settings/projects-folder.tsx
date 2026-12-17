@@ -1,97 +1,66 @@
-import { Form, Link } from '@inertiajs/react';
-import { CornerLeftUp, Folder } from 'lucide-react';
+import { Form } from '@inertiajs/react';
+import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
-import { settings } from '@/routes';
+import { Input } from '@/components/ui/input';
 import { folder as update } from '@/routes/settings';
 
 export type FolderProps = {
     selected: string | null;
-    path: string;
-    parent: string | null;
-    folders: string[];
-    bases: string[];
+    default: string;
 };
-
-function Browse({
-    path,
-    className,
-    children,
-}: {
-    path: string;
-    className?: string;
-    children: React.ReactNode;
-}) {
-    return (
-        <Link
-            href={settings({ query: { path } })}
-            className={className}
-            preserveScroll
-        >
-            {children}
-        </Link>
-    );
-}
 
 export default function ProjectsFolder({
     selected,
-    path,
-    parent,
-    folders,
-    bases,
+    default: defaultPath,
 }: FolderProps) {
+    const custom = selected !== null && selected !== defaultPath;
+    const [mode, setMode] = useState(custom ? 'custom' : 'default');
+
     return (
-        <div className="space-y-4">
-            <p className="text-sm">
-                Saved:{' '}
-                <span className="font-mono break-all">
-                    {selected ?? 'not chosen yet'}
-                </span>
-            </p>
+        <Form
+            {...update.form()}
+            options={{ preserveScroll: true }}
+            className="space-y-4"
+        >
+            {({ processing, errors }) => (
+                <>
+                    <input type="hidden" name="mode" value={mode} />
 
-            <div className="flex flex-wrap gap-2">
-                {bases.map((base) => (
-                    <Button key={base} variant="outline" size="sm" asChild>
-                        <Browse path={base}>{base}</Browse>
-                    </Button>
-                ))}
-            </div>
+                    <div className="flex gap-2">
+                        {['default', 'custom'].map((option) => (
+                            <Button
+                                key={option}
+                                type="button"
+                                size="sm"
+                                variant={
+                                    mode === option ? 'default' : 'outline'
+                                }
+                                aria-pressed={mode === option}
+                                onClick={() => setMode(option)}
+                                className="capitalize"
+                            >
+                                {option}
+                            </Button>
+                        ))}
+                    </div>
 
-            <p className="font-mono text-sm break-all">{path}</p>
+                    {mode === 'custom' ? (
+                        <Input
+                            name="path"
+                            aria-label="Folder path"
+                            defaultValue={custom ? selected : ''}
+                            placeholder="/path/to/projects"
+                            required
+                        />
+                    ) : (
+                        <p className="font-mono text-sm">{defaultPath}</p>
+                    )}
+                    <InputError message={errors.path} />
 
-            <ul className="max-h-64 overflow-y-auto rounded-lg border">
-                {parent && (
-                    <li>
-                        <Browse
-                            path={parent}
-                            className="flex items-center gap-2 p-2"
-                        >
-                            <CornerLeftUp className="size-4" /> Up
-                        </Browse>
-                    </li>
-                )}
-                {folders.map((folder) => (
-                    <li key={folder}>
-                        <Browse
-                            path={folder}
-                            className="flex items-center gap-2 p-2"
-                        >
-                            <Folder className="size-4" />
-                            {folder.split('/').pop()}
-                        </Browse>
-                    </li>
-                ))}
-            </ul>
-
-            <Form {...update.form()} options={{ preserveScroll: true }}>
-                {({ processing, errors }) => (
-                    <>
-                        <input type="hidden" name="path" value={path} />
-                        <Button disabled={processing}>Use this folder</Button>
-                        <InputError message={errors.path} />
-                    </>
-                )}
-            </Form>
-        </div>
+                    <Button disabled={processing}>Save</Button>
+                </>
+            )}
+        </Form>
     );
 }

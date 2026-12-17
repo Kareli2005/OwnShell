@@ -9,7 +9,6 @@ The first migration creates the account `admin` with the password `12345678`. Ch
 Put these values in `.env`:
 
 ```bash
-PROJECTS_ROOT=/var/www/dev   # optional: another folder you can pick in the app
 TERMINAL_SIGNING_SECRET=   # openssl rand -hex 32
 ```
 
@@ -30,7 +29,7 @@ sudo docker compose exec -u dev app php artisan ownshell:reset-account
 
 ## Projects folder
 
-Choose a folder in Settings. The default is `src/projects` inside OwnShell. After updating, run:
+Settings offers the default `/projects`, which is `src/projects` in OwnShell on the server, or a custom path. A custom path is a path inside the containers, so mount it in `compose.yaml` for both `app` and `terminal`. The default is `src/projects` inside OwnShell. After updating, run:
 
 ```bash
 sudo docker compose exec -u dev app php artisan migrate --force

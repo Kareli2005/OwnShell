@@ -18,10 +18,7 @@ class SettingsController extends Controller
     {
         return Inertia::render('settings', [
             'account' => ['name' => $request->user()->name, 'username' => $request->user()->username],
-            'folder' => [
-                ...$folder->browse($request->string('path')->value()),
-                'selected' => $folder->selected(),
-            ],
+            'folder' => ['selected' => $folder->selected(), 'default' => $folder->default()],
             'features' => $features->all(),
         ]);
     }

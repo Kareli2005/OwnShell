@@ -2,9 +2,7 @@
 
 return [
 
-    'default_projects_root' => base_path('src/projects'),
-
-    'browse_root' => env('PROJECTS_ROOT'),
+    'default_projects_root' => '/projects',
 
     'terminal' => [
         'signing_secret' => env('TERMINAL_SIGNING_SECRET'),

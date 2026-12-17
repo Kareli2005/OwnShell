@@ -3,9 +3,8 @@ x-app: &app
   pull_policy: never
   volumes:
     - .:/app
-    - ${PROJECTS_ROOT:-./storage/app/projects}:${PROJECTS_ROOT:-/projects}
+    - ./src/projects:/projects
   environment:
-    PROJECTS_ROOT: ${PROJECTS_ROOT:-/projects}
     DOMAIN: ${DOMAIN:-dev.vendigo.ge}
     APP_URL: https://${DOMAIN:-dev.vendigo.ge}
     APP_ENV: production
@@ -51,7 +50,7 @@ services:
     init: true
     volumes:
       - .:/app
-      - ${PROJECTS_ROOT:-./storage/app/projects}:${PROJECTS_ROOT:-/projects}
+      - ./src/projects:/projects
       - terminal_modules:/app/terminal-sidecar/node_modules
     environment:
       APP_URL: https://${DOMAIN:-dev.vendigo.ge}

@@ -36,7 +36,7 @@ test('links inside the root are refused unless allowed', function () {
 });
 
 test('a removed projects folder is refused', function () {
-    app(ProjectsFolder::class)->select($this->base.'/root/app');
+    app(ProjectsFolder::class)->useCustom($this->base.'/root/app');
     File::deleteDirectory($this->base.'/root/app');
 
     app(PathGuard::class)->root();

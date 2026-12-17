@@ -21,7 +21,7 @@ test('guests are redirected to the login page', function () {
 });
 
 test('projects inside the root are listed without links', function () {
-    app(ProjectsFolder::class)->select($this->base);
+    app(ProjectsFolder::class)->useCustom($this->base);
 
     $this->actingAs(User::factory()->create())
         ->get(route('projects.index'))
@@ -40,21 +40,29 @@ test('the owner has to choose a folder first', function () {
         ->assertRedirect(route('settings').'#projects');
 });
 
-test('the chosen folder is saved', function () {
+test('a custom folder is saved', function () {
     $this->actingAs(User::factory()->create())
-        ->put(route('settings.folder'), ['path' => $this->base.'/alpha'])
+        ->put(route('settings.folder'), ['mode' => 'custom', 'path' => $this->base.'/alpha'])
         ->assertSessionHasNoErrors();
 
     expect(app(ProjectsFolder::class)->selected())->toBe(realpath($this->base.'/alpha'));
 });
 
-test('folders outside the allowed ones are refused', function (string $path) {
-    config(['ownshell.browse_root' => null]);
+test('the default folder can be chosen again', function () {
+    app(ProjectsFolder::class)->useCustom($this->base.'/alpha');
 
     $this->actingAs(User::factory()->create())
-        ->put(route('settings.folder'), ['path' => str_replace('BASE', $this->base, $path)])
+        ->put(route('settings.folder'), ['mode' => 'default'])
+        ->assertSessionHasNoErrors();
+
+    expect(app(ProjectsFolder::class)->selected())->toBe(realpath($this->base));
+});
+
+test('unusable custom folders are refused', function (string $path) {
+    $this->actingAs(User::factory()->create())
+        ->put(route('settings.folder'), ['mode' => 'custom', 'path' => str_replace('BASE', $this->base, $path)])
         ->assertSessionHasErrors('path');
-})->with(['/etc', 'BASE/..', 'BASE/escape', 'BASE/missing']);
+})->with(['', '/', 'relative/path', 'BASE/missing']);
 
 test('a project folder can be created', function () {
     $this->actingAs(User::factory()->create())

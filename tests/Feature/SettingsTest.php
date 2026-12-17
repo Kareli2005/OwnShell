@@ -22,7 +22,7 @@ test('everything is on one page', function () {
         ->component('settings')
         ->where('account.username', 'admin')
         ->where('features.0.enabled', true)
-        ->has('folder.path'));
+        ->has('folder.default'));
 });
 
 test('the username and password can be changed and used to log in', function () {

@@ -13,10 +13,13 @@ class ProjectsFolderController extends Controller
 {
     public function update(Request $request, ProjectsFolder $folder): RedirectResponse
     {
-        $path = $request->validate(['path' => ['required', 'string', 'max:4096']])['path'];
+        $data = $request->validate([
+            'mode' => ['required', 'in:default,custom'],
+            'path' => ['required_if:mode,custom', 'nullable', 'string', 'max:4096'],
+        ]);
 
         try {
-            $folder->select($path);
+            $data['mode'] === 'custom' ? $folder->useCustom((string) $data['path']) : $folder->useDefault();
         } catch (PathNotAllowed $exception) {
             throw ValidationException::withMessages(['path' => $exception->getMessage()]);
         }
