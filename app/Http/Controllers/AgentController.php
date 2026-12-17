@@ -10,6 +10,7 @@ use App\Services\Projects;
 use App\Services\TerminalTokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response as HttpResponse;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -37,6 +38,42 @@ class AgentController extends Controller
         } catch (AgentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
+    }
+
+    public function upload(Request $request, Environment $environment, string $project): JsonResponse
+    {
+        $this->check($environment, $project);
+
+        $data = $request->validate([
+            'chat' => ['required', 'uuid'],
+            'name' => ['required', 'string', 'max:1000'],
+            'data' => ['present', 'nullable', 'string', 'max:7000000'],
+        ]);
+
+        try {
+            return response()->json(['result' => $this->agent->upload($environment, $data['chat'], $data['name'], $data['data'] ?? '')]);
+        } catch (AgentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function image(Request $request, Environment $environment, string $project): HttpResponse
+    {
+        $this->check($environment, $project);
+
+        $data = $request->validate(['chat' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:255']]);
+
+        try {
+            $image = $this->agent->image($environment, $data['chat'], $data['name']);
+        } catch (AgentException) {
+            abort(404);
+        }
+
+        return response((string) base64_decode($image['data']), 200, [
+            'Content-Type' => $image['type'],
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=86400',
+        ]);
     }
 
     public function token(Request $request, Environment $environment, string $project, Environments $environments, TerminalTokenService $tokens): JsonResponse

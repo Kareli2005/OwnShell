@@ -208,7 +208,8 @@ export function useAgent(project: [number, string], chatId: string) {
         usage,
         ready,
         error,
-        submit: (text: string) => send('agent:send', { text }),
+        submit: (text: string, files: string[]) =>
+            send('agent:send', { text, files }),
         stop: () => send('agent:interrupt'),
         setMode: (mode: Mode) => {
             wanted.current.mode = mode;

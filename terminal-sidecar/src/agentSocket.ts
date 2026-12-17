@@ -30,7 +30,7 @@ export function handleAgent(socket: WebSocket, claims: TokenClaims, manager: Age
             } else if (!chat) {
                 return;
             } else if (event === 'agent:send') {
-                chat.send(String(payload.text)).catch(report);
+                chat.send(String(payload.text), Array.isArray(payload.files) ? payload.files.map(String) : []).catch(report);
             } else if (event === 'agent:interrupt') {
                 chat.interrupt().catch(report);
             } else if (event === 'agent:mode') {

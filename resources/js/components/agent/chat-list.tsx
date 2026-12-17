@@ -40,14 +40,14 @@ export default function ChatList({ sessions, active, onOpen }: Props) {
     return (
         <>
             <div className="relative px-3 pt-2 pb-1">
-                <Search className="pointer-events-none absolute top-4 left-5.5 size-4 text-muted-foreground" />
+                <Search className="pointer-events-none absolute top-4 left-5.5 size-4 text-muted-foreground pointer-coarse:top-5.5" />
                 <Input
                     type="search"
                     value={filter}
                     onChange={(event) => setFilter(event.target.value)}
                     placeholder="Search chats"
                     aria-label="Search chats"
-                    className="h-8 bg-background pl-8"
+                    className="h-8 bg-background pl-8 pointer-coarse:h-11"
                 />
             </div>
             <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
@@ -64,7 +64,7 @@ export default function ChatList({ sessions, active, onOpen }: Props) {
                                 aria-current={id === active || undefined}
                                 onClick={() => onOpen(id)}
                                 className={cn(
-                                    'block w-full truncate rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-sidebar-accent',
+                                    'block w-full truncate rounded-lg px-2 py-1.5 text-left text-sm transition-colors hover:bg-sidebar-accent pointer-coarse:py-3',
                                     id === active &&
                                         'bg-sidebar-accent font-medium',
                                 )}

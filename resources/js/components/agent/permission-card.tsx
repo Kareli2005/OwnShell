@@ -49,6 +49,7 @@ function Questions({ item, onAnswer }: Omit<Props, 'root'>) {
                                     size="sm"
                                     variant={active ? 'default' : 'outline'}
                                     title={description}
+                                    className="h-auto min-h-8 py-1.5 whitespace-normal pointer-coarse:min-h-11"
                                     onClick={() =>
                                         setChosen({
                                             ...chosen,
@@ -82,6 +83,7 @@ function Questions({ item, onAnswer }: Omit<Props, 'root'>) {
             <div className="flex gap-2">
                 <Button
                     size="sm"
+                    className="pointer-coarse:h-11"
                     disabled={Object.values(answers).some((answer) => !answer)}
                     onClick={() => onAnswer({ allow: true, answers })}
                 >
@@ -89,6 +91,7 @@ function Questions({ item, onAnswer }: Omit<Props, 'root'>) {
                 </Button>
                 <Button
                     size="sm"
+                    className="pointer-coarse:h-11"
                     variant="ghost"
                     onClick={() => onAnswer({ allow: false })}
                 >
@@ -121,13 +124,18 @@ export default function PermissionCard({ item, root, onAnswer }: Props) {
                 <ToolDetails item={item} root={root} />
             )}
             <div className="flex flex-wrap gap-2">
-                <Button size="sm" onClick={() => onAnswer({ allow: true })}>
+                <Button
+                    size="sm"
+                    className="pointer-coarse:h-11"
+                    onClick={() => onAnswer({ allow: true })}
+                >
                     {plan ? 'Start' : 'Allow'}
                 </Button>
                 {item.canAlways && !plan && (
                     <Button
                         size="sm"
                         variant="outline"
+                        className="pointer-coarse:h-11"
                         onClick={() => onAnswer({ allow: true, always: true })}
                     >
                         Allow for this chat
@@ -135,6 +143,7 @@ export default function PermissionCard({ item, root, onAnswer }: Props) {
                 )}
                 <Button
                     size="sm"
+                    className="pointer-coarse:h-11"
                     variant="ghost"
                     onClick={() => onAnswer({ allow: false })}
                 >

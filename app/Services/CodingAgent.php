@@ -28,4 +28,21 @@ class CodingAgent
     {
         return $this->server->call('agent.sessions', ['cwd' => $environment->path($project), 'container' => $environment->container]) ?? [];
     }
+
+    /** Save a file for a conversation and return the name it got. */
+    public function upload(Environment $environment, string $chat, string $name, string $data): string
+    {
+        return $this->server->call('agent.upload', [
+            'container' => $environment->container,
+            'chat' => $chat,
+            'name' => $name,
+            'data' => $data,
+        ]);
+    }
+
+    /** @return array{type: string, data: string} */
+    public function image(Environment $environment, string $chat, string $name): array
+    {
+        return $this->server->call('agent.image', ['container' => $environment->container, 'chat' => $chat, 'name' => $name]);
+    }
 }

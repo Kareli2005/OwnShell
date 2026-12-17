@@ -23,6 +23,9 @@ export function createRpc(secret: string, closeShells: CloseShells, agents: Agen
     const methods: Record<string, (params: Params) => unknown> = {
         'agent.status': ({ container }) => agents.runtime.status(container ? String(container) : null),
         'agent.sessions': ({ cwd, container }) => agents.history(String(cwd), container ? String(container) : null),
+        'agent.upload': ({ container, chat, name, data }) =>
+            agents.upload(container ? String(container) : null, String(chat), String(name), String(data)),
+        'agent.image': ({ container, chat, name }) => agents.image(container ? String(container) : null, String(chat), String(name)),
         'system.stats': () => stats.current(),
         'projects.usage': ({ folders }) => stats.usage((folders as unknown[]).map(String)),
         'files.list': (params) => files(params).list(String(params.path ?? '')),

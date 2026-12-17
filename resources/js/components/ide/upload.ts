@@ -1,14 +1,14 @@
 import { api } from '@/lib/api';
 import { store, upload } from '@/routes/ide/files';
 
-const LIMIT = 5 * 1024 * 1024;
+export const LIMIT = 5 * 1024 * 1024;
 
 type Item = { path: string; file?: File };
 
 const join = (parent: string, name: string) =>
     parent ? `${parent}/${name}` : name;
 
-const base64 = (file: File) =>
+export const base64 = (file: File) =>
     new Promise<string>((resolve, reject) => {
         const reader = new FileReader();
 
