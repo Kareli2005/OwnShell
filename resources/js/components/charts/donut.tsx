@@ -16,13 +16,16 @@ type Props = {
 
 const RADIUS = 40;
 const LENGTH = 2 * Math.PI * RADIUS;
+const WIDTH = 10;
 
 /** A ring of parts with a legend that lists every value. */
 export default function Donut({ slices, format, total, caption }: Props) {
     const [active, setActive] = useState<string>();
     const sum = slices.reduce((all, { value }) => all + value, 0) || 1;
     const focused = slices.find(({ key }) => key === active);
-    const gap = slices.filter(({ value }) => value > 0).length > 1 ? 1.5 : 0;
+    const parts = slices.filter(({ value }) => value > 0).length;
+    // Round ends reach half the width past a dash, so each dash is shortened by that.
+    const cut = parts > 1 ? WIDTH + 2 : 0;
 
     return (
         <div className="flex flex-wrap items-center gap-6">
@@ -38,6 +41,11 @@ export default function Donut({ slices, format, total, caption }: Props) {
                             .slice(0, index)
                             .reduce((all, { value }) => all + value, 0);
                         const size = (slice.value / sum) * LENGTH;
+                        const dash = Math.max(0.01, size - cut);
+
+                        if (slice.value <= 0) {
+                            return null;
+                        }
 
                         return (
                             <circle
@@ -47,9 +55,14 @@ export default function Donut({ slices, format, total, caption }: Props) {
                                 r={RADIUS}
                                 fill="none"
                                 stroke={slice.color}
-                                strokeWidth={active === slice.key ? 16 : 13}
-                                strokeDasharray={`${Math.max(0, size - gap)} ${LENGTH}`}
-                                strokeDashoffset={-(before / sum) * LENGTH}
+                                strokeWidth={
+                                    active === slice.key ? WIDTH + 3 : WIDTH
+                                }
+                                strokeLinecap="round"
+                                strokeDasharray={`${dash} ${LENGTH}`}
+                                strokeDashoffset={
+                                    -(before / sum) * LENGTH - (size - dash) / 2
+                                }
                                 className="transition-all"
                                 onPointerEnter={() => setActive(slice.key)}
                                 onPointerLeave={() => setActive(undefined)}

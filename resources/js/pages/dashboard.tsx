@@ -88,7 +88,7 @@ export default function Dashboard({ system, projects }: Props) {
                                     key: 'free',
                                     label: 'Free',
                                     value: disk.free,
-                                    color: 'color-mix(in oklab, var(--muted-foreground) 30%, transparent)',
+                                    color: 'var(--border)',
                                 },
                             ]}
                             format={formatBytes}
