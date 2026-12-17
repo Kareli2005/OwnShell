@@ -1,18 +1,21 @@
+name: ownshell-${OWNSHELL_INSTANCE:?Run scripts/setup.sh first}
+
 x-app: &app
-  image: ownshell-dev
+  image: ownshell-app:${OWNSHELL_INSTANCE}
   extra_hosts:
     - host.docker.internal:host-gateway
   pull_policy: never
   volumes:
     - .:/app
   environment:
-    DOMAIN: ${DOMAIN:-dev.vendigo.ge}
-    APP_URL: https://${DOMAIN:-dev.vendigo.ge}
+    DOMAIN: ${DOMAIN:?Run scripts/setup.sh first}
+    APP_URL: https://${DOMAIN:?Run scripts/setup.sh first}
     APP_ENV: production
     APP_DEBUG: "false"
     INERTIA_SSR_ENABLED: "false"
-    SERVER_PROJECTS_ROOT: ${SERVER_PROJECTS_ROOT:-/projects}
-    VITE_DEV_DOMAIN: ${DOMAIN:-dev.vendigo.ge}
+    SERVER_PROJECTS_ROOT: ${SERVER_PROJECTS_ROOT:?Run scripts/setup.sh first}
+    VITE_DEV_DOMAIN: ${DOMAIN:?Run scripts/setup.sh first}
+    SERVER_AGENT_URL: http://host.docker.internal:${TERMINAL_SIDECAR_PORT:?Run scripts/setup.sh first}
   restart: unless-stopped
 
 services:
@@ -48,15 +51,22 @@ services:
     image: nginx:stable-alpine
     extra_hosts:
       - host.docker.internal:host-gateway
-    ports:
-      - "80:80"
-      - "443:443"
+    networks:
+      default:
+      proxy:
+        aliases:
+          - ${DOMAIN}.ownshell
     environment:
-      DOMAIN: ${DOMAIN:-dev.vendigo.ge}
+      DOMAIN: ${DOMAIN:?Run scripts/setup.sh first}
+      TERMINAL_SIDECAR_PORT: ${TERMINAL_SIDECAR_PORT:?Run scripts/setup.sh first}
     volumes:
       - ./public:/app/public:ro
       - ./docker/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
-      - ./docker/certs:/etc/nginx/certs:ro
     depends_on:
       - app
     restart: unless-stopped
+
+networks:
+  proxy:
+    name: ownshell-proxy
+    external: true

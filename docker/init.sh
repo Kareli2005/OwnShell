@@ -6,6 +6,3 @@ set -e
 grep -q '^APP_KEY=.' .env || php artisan key:generate --force
 touch database/database.sqlite
 php artisan migrate --force
-[ -f docker/certs/cert.pem ] || openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
-  -subj "/CN=$DOMAIN" -addext "subjectAltName=DNS:$DOMAIN" \
-  -keyout docker/certs/key.pem -out docker/certs/cert.pem

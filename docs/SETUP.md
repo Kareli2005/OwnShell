@@ -4,20 +4,29 @@
 
 The first time you open OwnShell it asks you to register. Do it right after starting it: until an account exists, anyone who opens the site can register.
 
-## Environment
+## Install
 
-Put these values in `.env`:
-
-```bash
-TERMINAL_SIGNING_SECRET=   # openssl rand -hex 32
-```
-
-Then apply them:
+Point the domain at the server, clone the repository and run this inside it:
 
 ```bash
-sudo docker compose up -d
-sudo docker compose restart nginx
+sudo sh scripts/setup.sh your.domain
 ```
+
+It writes the missing values to `.env`, starts the app and installs the server service. It needs Docker and Node 22.18 or newer, and your user must be in the `docker` group.
+
+## Several copies on one server
+
+Clone the repository again and run the same command with another domain. Each copy gets its own containers, database, keys, service, port and folders:
+
+| What | Where |
+| --- | --- |
+| Projects on the server | `/projects-<name>` |
+| Docker environments | `~/ownshell/<name>/<environment>` |
+| Server service | `ownshell-terminal-<name>` |
+
+The name comes from the domain; set `OWNSHELL_INSTANCE` in `.env` before the first run to choose another. Copies share projects only when you pick the same folder in both. Deleting an environment erases its projects for every copy that uses the folder.
+
+One shared Nginx (`/etc/ownshell/proxy`) listens on ports 80 and 443 and sends each domain to its own copy.
 
 ## Settings
 
@@ -30,26 +39,18 @@ sudo docker compose exec -u dev app php artisan ownshell:reset-access
 sudo docker compose exec -u dev app php artisan ownshell:reset-account
 ```
 
-Nginx trusts Cloudflare to report the visitor's address. Behind another proxy, change the ranges in `docker/nginx.conf.template`.
+Nginx trusts Cloudflare to report the visitor's address. Behind another proxy, change the ranges in `docker/proxy/nginx.conf`.
 
-## Server service
-
-A small service runs on the server as your own user. It opens the terminals, manages the Docker environments and reads the project folders. It needs Node 22.18 or newer, and your user must be in the `docker` group. Install it once:
+## Updating
 
 ```bash
-sudo sh scripts/install-server-terminal.sh
-```
-
-After updating OwnShell, run:
-
-```bash
-sudo docker compose exec -u dev app php artisan migrate --force
-sudo systemctl restart ownshell-terminal
+sudo sh scripts/setup.sh
+sudo docker compose exec -u dev app npm run build
 ```
 
 ## Environments
 
-A new install has one environment: this server, with its projects in `/projects` (the installer above creates it). Docker environments are added on the Environments page. Each one has its own projects folder on the server, shown as `/projects` inside its container. Changing that folder replaces the container, so anything installed inside it is lost; project files are kept.
+A new install has one environment: this server, with its projects in `/projects-<name>`. Docker environments are added on the Environments page. Each one has its own projects folder on the server, shown as `/projects` inside its container. Changing that folder replaces the container, so anything installed inside it is lost; project files are kept.
 
 ## Tests
 

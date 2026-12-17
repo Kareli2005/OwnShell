@@ -5,41 +5,19 @@ map $http_upgrade $connection_upgrade {
 
 server {
     listen 80;
-    listen 443 ssl;
     server_name ${DOMAIN};
-
-    ssl_certificate     /etc/nginx/certs/cert.pem;
-    ssl_certificate_key /etc/nginx/certs/key.pem;
 
     root /app/public;
     index index.php;
     charset utf-8;
+    absolute_redirect off;
     client_max_body_size 20M;
 
-    # Cloudflare ranges from https://www.cloudflare.com/ips
-    set_real_ip_from 173.245.48.0/20;
-    set_real_ip_from 103.21.244.0/22;
-    set_real_ip_from 103.22.200.0/22;
-    set_real_ip_from 103.31.4.0/22;
-    set_real_ip_from 141.101.64.0/18;
-    set_real_ip_from 108.162.192.0/18;
-    set_real_ip_from 190.93.240.0/20;
-    set_real_ip_from 188.114.96.0/20;
-    set_real_ip_from 197.234.240.0/22;
-    set_real_ip_from 198.41.128.0/17;
-    set_real_ip_from 162.158.0.0/15;
-    set_real_ip_from 104.16.0.0/13;
-    set_real_ip_from 104.24.0.0/14;
-    set_real_ip_from 172.64.0.0/13;
-    set_real_ip_from 131.0.72.0/22;
-    set_real_ip_from 2400:cb00::/32;
-    set_real_ip_from 2606:4700::/32;
-    set_real_ip_from 2803:f800::/32;
-    set_real_ip_from 2405:b500::/32;
-    set_real_ip_from 2405:8100::/32;
-    set_real_ip_from 2a06:98c0::/29;
-    set_real_ip_from 2c0f:f248::/32;
-    real_ip_header CF-Connecting-IP;
+    # Only the shared proxy can reach this server.
+    set_real_ip_from 10.0.0.0/8;
+    set_real_ip_from 172.16.0.0/12;
+    set_real_ip_from 192.168.0.0/16;
+    real_ip_header X-Real-IP;
 
     resolver 127.0.0.11 valid=10s ipv6=off;
     set $php_upstream app:9000;
@@ -47,7 +25,7 @@ server {
 
     location = /terminal/ws {
         access_log off;
-        proxy_pass http://host.docker.internal:3002;
+        proxy_pass http://host.docker.internal:${TERMINAL_SIDECAR_PORT};
         proxy_http_version 1.1;
         proxy_set_header Host $host;
         proxy_set_header Upgrade $http_upgrade;
