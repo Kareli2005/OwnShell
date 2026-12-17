@@ -1,5 +1,6 @@
-import { ArrowUp, Square } from 'lucide-react';
-import { useState } from 'react';
+import { ArrowUp, FilePen, Hand, ListChecks, Square } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import type { Mode } from '@/components/agent/types';
 import { Button } from '@/components/ui/button';
 import {
@@ -10,10 +11,10 @@ import {
     SelectValue,
 } from '@/components/ui/select';
 
-const modes: [Mode, string][] = [
-    ['default', 'Ask before acting'],
-    ['acceptEdits', 'Accept file edits'],
-    ['plan', 'Plan only'],
+const modes: [Mode, string, LucideIcon][] = [
+    ['default', 'Ask before acting', Hand],
+    ['acceptEdits', 'Accept file edits', FilePen],
+    ['plan', 'Plan only', ListChecks],
 ];
 
 const models: [string, string][] = [
@@ -23,7 +24,12 @@ const models: [string, string][] = [
     ['haiku', 'Haiku'],
 ];
 
+const select =
+    'rounded-full border-0 text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:bg-transparent dark:hover:bg-muted';
+
 type Props = {
+    text: string;
+    onText: (text: string) => void;
     ready: boolean;
     running: boolean;
     mode: Mode;
@@ -35,6 +41,8 @@ type Props = {
 };
 
 export default function Composer({
+    text,
+    onText,
     ready,
     running,
     mode,
@@ -44,26 +52,28 @@ export default function Composer({
     onMode,
     onModel,
 }: Props) {
-    const [text, setText] = useState('');
+    const field = useRef<HTMLTextAreaElement>(null);
     const sendable = ready && !running && text.trim() !== '';
 
     const submit = () => {
         if (sendable) {
             onSubmit(text);
-            setText('');
+            onText('');
         }
     };
 
+    useEffect(() => field.current?.focus(), [ready]);
+
     return (
-        <div className="rounded-2xl border bg-background p-2 shadow-sm focus-within:border-ring">
+        <div className="rounded-3xl border bg-card p-2.5 shadow-md transition-colors focus-within:border-ring">
             <textarea
-                autoFocus
+                ref={field}
                 rows={1}
                 value={text}
                 aria-label="Message"
-                placeholder="Ask for a change or a question about this project"
-                className="field-sizing-content max-h-60 min-h-11 w-full resize-none bg-transparent px-2 py-2 outline-none"
-                onChange={(event) => setText(event.target.value)}
+                placeholder="Describe a change or ask about this project"
+                className="field-sizing-content max-h-60 min-h-14 w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
+                onChange={(event) => onText(event.target.value)}
                 onKeyDown={(event) => {
                     if (
                         event.key === 'Enter' &&
@@ -84,14 +94,15 @@ export default function Composer({
                 >
                     <SelectTrigger
                         size="sm"
-                        className="border-0 shadow-none"
+                        className={select}
                         aria-label="Permission mode"
                     >
                         <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                        {modes.map(([value, label]) => (
+                        {modes.map(([value, label, Icon]) => (
                             <SelectItem key={value} value={value}>
+                                <Icon />
                                 {label}
                             </SelectItem>
                         ))}
@@ -106,7 +117,7 @@ export default function Composer({
                 >
                     <SelectTrigger
                         size="sm"
-                        className="border-0 shadow-none"
+                        className={select}
                         aria-label="Model"
                     >
                         <SelectValue />

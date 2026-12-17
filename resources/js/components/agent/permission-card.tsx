@@ -1,5 +1,7 @@
 import { useState } from 'react';
-import { details } from '@/components/agent/describe';
+import { kindOf, text } from '@/components/agent/describe';
+import Markdown from '@/components/agent/markdown';
+import ToolDetails from '@/components/agent/tool-details';
 import type { Answer, Item } from '@/components/agent/types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -10,10 +12,17 @@ type Question = {
     options: { label: string; description?: string }[];
 };
 
-type Props = { item: Item; onAnswer: (answer: Answer) => void };
+type Props = {
+    item: Item;
+    root: string;
+    onAnswer: (answer: Answer) => void;
+};
+
+const card =
+    'space-y-4 rounded-2xl border border-primary/50 bg-card p-4 text-sm shadow-sm';
 
 /** Lets the agent's own questions be answered. */
-function Questions({ item, onAnswer }: Props) {
+function Questions({ item, onAnswer }: Omit<Props, 'root'>) {
     const questions = item.input!.questions as Question[];
     const [chosen, setChosen] = useState<Record<string, string[]>>({});
     const [typed, setTyped] = useState<Record<string, string>>({});
@@ -25,7 +34,7 @@ function Questions({ item, onAnswer }: Props) {
     );
 
     return (
-        <div className="space-y-4 rounded-xl border border-primary/40 p-4 text-sm">
+        <div className={card}>
             {questions.map(({ question, options, multiSelect }) => (
                 <div key={question} className="space-y-2">
                     <p className="font-medium">{question}</p>
@@ -90,21 +99,27 @@ function Questions({ item, onAnswer }: Props) {
     );
 }
 
-export default function PermissionCard({ item, onAnswer }: Props) {
+export default function PermissionCard({ item, root, onAnswer }: Props) {
     if (item.name === 'AskUserQuestion') {
         return <Questions item={item} onAnswer={onAnswer} />;
     }
 
     const plan = item.name === 'ExitPlanMode';
+    const { icon: Icon, ask } = kindOf(item);
 
     return (
-        <div className="space-y-3 rounded-xl border border-primary/40 p-4 text-sm">
-            <p className="font-medium">
-                {plan ? 'Start working on this plan?' : `Allow ${item.name}?`}
+        <div className={card}>
+            <p className="flex items-center gap-2 text-base font-medium">
+                {!plan && <Icon className="size-4 shrink-0 text-primary" />}
+                {plan ? 'Start working on this plan?' : ask}
             </p>
-            <pre className="max-h-72 overflow-auto rounded-lg bg-muted p-3 font-mono text-xs break-words whitespace-pre-wrap">
-                {details(item)}
-            </pre>
+            {plan ? (
+                <div className="max-h-96 overflow-auto">
+                    <Markdown text={text(item.input?.plan)} />
+                </div>
+            ) : (
+                <ToolDetails item={item} root={root} />
+            )}
             <div className="flex flex-wrap gap-2">
                 <Button size="sm" onClick={() => onAnswer({ allow: true })}>
                     {plan ? 'Start' : 'Allow'}
