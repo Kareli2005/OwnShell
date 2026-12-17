@@ -2,6 +2,7 @@ import { Form, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import Field from '@/components/field';
 import InputError from '@/components/input-error';
+import Group from '@/components/settings/group';
 import Switch from '@/components/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -21,7 +22,7 @@ function IpRules({ ips, currentIp }: Omit<AccessProps, 'location'>) {
         <Form
             {...updateIps.form()}
             options={{ preserveScroll: true }}
-            className="space-y-4 pb-8"
+            className="space-y-4"
         >
             {({ processing, errors }) => (
                 <>
@@ -104,7 +105,7 @@ function LocationRule({ location }: Pick<AccessProps, 'location'>) {
     };
 
     return (
-        <div className="space-y-4 pt-8">
+        <div className="space-y-4">
             <div className="flex items-center justify-between gap-4">
                 <div>
                     <p className="font-medium">Check location</p>
@@ -194,9 +195,19 @@ function LocationRule({ location }: Pick<AccessProps, 'location'>) {
 
 export default function Access({ ips, currentIp, location }: AccessProps) {
     return (
-        <div className="max-w-md divide-y">
-            <IpRules ips={ips} currentIp={currentIp} />
-            <LocationRule location={location} />
-        </div>
+        <>
+            <Group
+                title="IP addresses"
+                description="Only these addresses can open OwnShell"
+            >
+                <IpRules ips={ips} currentIp={currentIp} />
+            </Group>
+            <Group
+                title="Location"
+                description="Only allow logins from one area"
+            >
+                <LocationRule location={location} />
+            </Group>
+        </>
     );
 }

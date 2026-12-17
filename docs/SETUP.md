@@ -21,7 +21,7 @@ sudo docker compose restart nginx
 
 ## Settings
 
-Two-factor login, access rules, account, features and appearance are all on the Settings page.
+Authentication (two-factor login, IP and location rules), account, features and appearance are all on the Settings page.
 
 If you are locked out, remove the IP and location rules, or delete the account and register again:
 

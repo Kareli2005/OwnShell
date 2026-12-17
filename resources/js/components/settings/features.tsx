@@ -11,11 +11,11 @@ export type Feature = {
 
 export default function Features({ features }: { features: Feature[] }) {
     return (
-        <ul className="divide-y">
+        <ul className="space-y-6">
             {features.map((feature) => (
                 <li
                     key={feature.key}
-                    className="flex items-center justify-between gap-4 py-3"
+                    className="flex items-center justify-between gap-4"
                 >
                     <div>
                         <p className="font-medium">{feature.name}</p>
