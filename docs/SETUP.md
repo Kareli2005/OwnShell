@@ -37,7 +37,7 @@ sudo docker compose exec -u dev app php artisan migrate --force
 
 ## Terminal sidecar
 
-Docker runs it as the `terminal` service, reached through Nginx at `/terminal/ws`. There is no terminal page yet.
+Docker runs it as the `terminal` service, reached through Nginx at `/terminal/ws`. Open a project to use its terminal.
 
 ```bash
 sudo docker compose up -d --build

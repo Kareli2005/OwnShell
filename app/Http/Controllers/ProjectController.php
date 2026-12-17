@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\PathNotAllowed;
+use App\Services\Features;
 use App\Services\PathGuard;
 use App\Services\ProjectService;
 use App\Services\ProjectsFolder;
@@ -25,6 +26,23 @@ class ProjectController extends Controller
         } catch (PathNotAllowed $exception) {
             return Inertia::render('projects', ['projects' => [], 'folder' => $folder->current(), 'error' => $exception->getMessage()]);
         }
+    }
+
+    public function show(string $project, PathGuard $guard, Features $features): Response
+    {
+        try {
+            $path = $guard->resolve($project);
+        } catch (PathNotAllowed) {
+            abort(404);
+        }
+
+        abort_unless(is_dir($path), 404);
+
+        return Inertia::render('project', [
+            'name' => $project,
+            'path' => $path,
+            'terminalEnabled' => $features->enabled('terminal'),
+        ]);
     }
 
     public function store(Request $request, PathGuard $guard): RedirectResponse

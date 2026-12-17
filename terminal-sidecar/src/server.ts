@@ -37,6 +37,7 @@ function handle(socket: WebSocket, claims: TokenClaims, manager: PtyManager): vo
     const attached = new Map<string, Listener>();
 
     const send = (event: string, payload: object) => socket.send(JSON.stringify({ event, payload }));
+    const heartbeat = setInterval(() => socket.ping(), 30_000);
 
     socket.on('message', (raw) => {
         let sessionId = '';
@@ -71,7 +72,10 @@ function handle(socket: WebSocket, claims: TokenClaims, manager: PtyManager): vo
         }
     });
 
-    socket.on('close', () => attached.forEach((listener, key) => manager.detach(key, listener)));
+    socket.on('close', () => {
+        clearInterval(heartbeat);
+        attached.forEach((listener, key) => manager.detach(key, listener));
+    });
 }
 
 function size(value: unknown, fallback: number): number {

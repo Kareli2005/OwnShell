@@ -77,3 +77,23 @@ test('project names can not leave the folder', function (string $name) {
         ->post(route('projects.store'), ['name' => $name])
         ->assertSessionHasErrors('name');
 })->with(['..', '../out', 'a/b', '.hidden', 'alpha']);
+
+test('a project can be opened', function () {
+    app(ProjectsFolder::class)->useCustom($this->base);
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('projects.show', 'alpha'))
+        ->assertInertia(fn (Assert $page) => $page
+            ->component('project')
+            ->where('path', realpath($this->base.'/alpha'))
+            ->where('terminalEnabled', true),
+        );
+});
+
+test('folders outside the projects folder can not be opened', function (string $name) {
+    app(ProjectsFolder::class)->useCustom($this->base);
+
+    $this->actingAs(User::factory()->create())
+        ->get('/projects/'.$name)
+        ->assertNotFound();
+})->with(['escape', 'missing']);
