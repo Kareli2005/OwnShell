@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Containers } from './containers.ts';
 import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, renameProject } from './folders.ts';
+import { SystemStats } from './stats.ts';
 import { validateToken } from './tokenValidator.ts';
 
 type Params = Record<string, unknown>;
@@ -11,11 +12,13 @@ type CloseShells = (cwd: string, container: string | null) => void;
 const BODY_LIMIT = 64 * 1024;
 
 /** Answers signed requests from Laravel about containers and folders. */
-export function createRpc(secret: string, closeShells: CloseShells, containers = new Containers()) {
+export function createRpc(secret: string, closeShells: CloseShells, containers = new Containers(), stats = new SystemStats()) {
     const closeProject = ({ folder, name, container }: Params) =>
         closeShells(join(container ? '/projects' : String(folder), String(name)), container ? String(container) : null);
 
     const methods: Record<string, (params: Params) => unknown> = {
+        'system.stats': () => stats.current(),
+        'projects.usage': ({ folders }) => stats.usage((folders as unknown[]).map(String)),
         'containers.list': () => containers.list(),
         'containers.create': ({ name, image, folder }) => containers.create(String(name), String(image), String(folder)),
         'containers.start': ({ names }) => containers.change((names as unknown[]).map(String), 'start'),

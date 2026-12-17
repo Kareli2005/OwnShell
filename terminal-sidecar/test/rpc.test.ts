@@ -108,3 +108,17 @@ test('a project can be renamed without replacing another', async () => {
     assert.equal((await call('projects.rename', { folder, name: 'one', to: 'two' })).status, 200);
     assert.deepEqual((await readdir(folder)).sort(), ['taken', 'two']);
 });
+
+test('the server reports its use and the size of projects', async () => {
+    const folder = `${base}/usage`;
+    await call('folders.prepare', { folder: `${folder}/big` });
+    await writeFile(`${folder}/big/data`, 'x'.repeat(100_000));
+
+    const stats = (await call('system.stats')).body.result;
+    assert.ok(stats.cores.length > 0 && stats.disk.total > stats.disk.used && stats.memory.total > 0);
+    assert.ok(stats.history.length > 0);
+
+    const [project] = (await call('projects.usage', { folders: [folder] })).body.result;
+    assert.equal(project.name, 'big');
+    assert.ok(project.bytes >= 100_000);
+});
