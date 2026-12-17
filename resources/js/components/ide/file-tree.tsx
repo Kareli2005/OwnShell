@@ -6,8 +6,10 @@ import {
     Folder,
     FolderOpen,
     FolderPlus,
+    PanelLeftClose,
     Pencil,
     RefreshCw,
+    Search,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ComponentProps, DragEvent, KeyboardEvent } from 'react';
@@ -262,7 +264,9 @@ function Branch({
     );
 }
 
-export default function FileTree(props: Props) {
+export default function FileTree(
+    props: Props & { onFind: () => void; onHide: () => void },
+) {
     const [expanded, setExpanded] = useState(new Set<string>());
     const [over, setOver] = useState<string>();
 
@@ -341,10 +345,17 @@ export default function FileTree(props: Props) {
 
     return (
         <div className="flex h-full flex-col text-sm">
-            <div className="flex items-center gap-1 border-b px-3 py-1">
+            <div className="flex items-center gap-1 border-b py-1 pr-2 pl-3">
                 <span className="flex-1 truncate font-medium">
                     {props.project[1]}
                 </span>
+                <Action
+                    aria-label="Open a file by name"
+                    title="Open a file (Ctrl+P)"
+                    onClick={props.onFind}
+                >
+                    <Search />
+                </Action>
                 <span className="flex" data-root-actions>
                     <NewButtons
                         project={props.project}
@@ -364,6 +375,13 @@ export default function FileTree(props: Props) {
                     onClick={props.onChange}
                 >
                     <RefreshCw />
+                </Action>
+                <Action
+                    aria-label="Hide the files"
+                    title="Hide the files (Ctrl+B)"
+                    onClick={props.onHide}
+                >
+                    <PanelLeftClose />
                 </Action>
             </div>
             <div

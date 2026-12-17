@@ -1,5 +1,5 @@
 import { Head } from '@inertiajs/react';
-import { PanelLeft, Save, Search, SquareTerminal, X } from 'lucide-react';
+import { PanelLeftOpen, Save, Search, SquareTerminal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AppLogo from '@/components/app-logo';
 import FileTree from '@/components/ide/file-tree';
@@ -32,7 +32,7 @@ export default function Ide({
     const [finding, setFinding] = useState(false);
     const [revision, setRevision] = useState(0);
     const unsaved = editor.hasUnsaved();
-    const sidebar = useResize('ide.sidebar', 256, [160, 600], (e) => e.clientX);
+    const sidebar = useResize('ide.sidebar', 256, [200, 600], (e) => e.clientX);
     const dock = useResize(
         'ide.terminal',
         280,
@@ -110,27 +110,7 @@ export default function Ide({
                 <span className="truncate text-muted-foreground">
                     {environment.name}
                 </span>
-                <Button
-                    size="icon"
-                    variant="ghost"
-                    className="ml-auto size-8"
-                    aria-label="Show or hide the files"
-                    title="Files (Ctrl+B)"
-                    aria-pressed={files}
-                    onClick={() => setFiles(!files)}
-                >
-                    <PanelLeft />
-                </Button>
-                <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8"
-                    aria-label="Open a file by name"
-                    title="Open a file (Ctrl+P)"
-                    onClick={() => setFinding(true)}
-                >
-                    <Search />
-                </Button>
+                <span className="ml-auto" />
                 <ShortcutsDialog />
                 <Button
                     size="sm"
@@ -155,6 +135,31 @@ export default function Ide({
             </header>
 
             <div className="flex min-h-0 flex-1">
+                {!files && (
+                    <div className="flex w-10 shrink-0 flex-col items-center gap-1 border-r py-1">
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label="Show the files"
+                            title="Show the files (Ctrl+B)"
+                            onClick={() => setFiles(true)}
+                        >
+                            <PanelLeftOpen />
+                        </Button>
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label="Open a file by name"
+                            title="Open a file (Ctrl+P)"
+                            onClick={() => setFinding(true)}
+                        >
+                            <Search />
+                        </Button>
+                    </div>
+                )}
+
                 <aside
                     className={cn(
                         'relative shrink-0 border-r',
@@ -164,6 +169,8 @@ export default function Ide({
                 >
                     <FileTree
                         project={project}
+                        onFind={() => setFinding(true)}
+                        onHide={() => setFiles(false)}
                         active={editor.active}
                         revision={revision}
                         onChange={() => setRevision((value) => value + 1)}
