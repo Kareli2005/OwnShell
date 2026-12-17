@@ -115,3 +115,11 @@ test('correct password must be provided to delete account', function () {
 
     expect($user->fresh())->not->toBeNull();
 });
+
+test('changing the email address does not lock the owner out', function () {
+    $user = User::factory()->create();
+
+    $this->actingAs($user)->patch(route('profile.update'), ['name' => 'Owner', 'email' => 'new@example.com']);
+
+    $this->actingAs($user->fresh())->get(route('dashboard'))->assertOk();
+});
