@@ -1,5 +1,6 @@
 import { ChevronRight, Folder, FolderOpen, FolderSearch } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import Collapse from '@/components/collapse';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
@@ -79,7 +80,7 @@ function Branch({
         <li>
             <div
                 className={cn(
-                    'flex items-center rounded-md hover:bg-muted',
+                    'flex items-center rounded-md transition-colors hover:bg-muted',
                     active && 'bg-muted font-medium',
                 )}
             >
@@ -108,7 +109,7 @@ function Branch({
                     <span className="truncate">{label}</span>
                 </button>
             </div>
-            {open && (
+            <Collapse open={open && Boolean(folders ?? error)}>
                 <ul className="ml-3.5 border-l pl-2">
                     {folders?.map((folder) => (
                         <Branch
@@ -119,13 +120,13 @@ function Branch({
                             onSelect={onSelect}
                         />
                     ))}
-                    {(error || !folders || folders.length === 0) && (
+                    {(error || folders?.length === 0) && (
                         <li className="px-2 py-1.5 text-xs text-muted-foreground">
-                            {error ?? (folders ? 'No folders' : 'Loading…')}
+                            {error ?? 'No folders'}
                         </li>
                     )}
                 </ul>
-            )}
+            </Collapse>
         </li>
     );
 }
@@ -160,7 +161,7 @@ export default function FolderPicker({
     const branch = { selected: value, onSelect: setValue };
 
     return (
-        <div className="min-w-0 space-y-2">
+        <div className="min-w-0">
             <div className="flex gap-2">
                 <Input
                     id={id}
@@ -182,8 +183,8 @@ export default function FolderPicker({
                     <FolderSearch />
                 </Button>
             </div>
-            {open && (
-                <ul className="max-h-64 overflow-auto rounded-md border p-1 text-sm">
+            <Collapse open={open && Boolean(home ?? error)}>
+                <ul className="mt-2 rounded-md border p-1 text-sm">
                     {home && (
                         <>
                             {defaultValue && defaultValue !== home && (
@@ -202,13 +203,13 @@ export default function FolderPicker({
                             <Branch path="/" label="Server (/)" {...branch} />
                         </>
                     )}
-                    {!home && (
+                    {error && (
                         <li className="p-2 text-xs text-muted-foreground">
-                            {error ?? 'Loading…'}
+                            {error}
                         </li>
                     )}
                 </ul>
-            )}
+            </Collapse>
         </div>
     );
 }

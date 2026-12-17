@@ -39,8 +39,8 @@ export default function EnvironmentDialog({ environment, children }: Props) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent className="max-h-[90vh] overflow-y-auto">
-                <DialogHeader>
+            <DialogContent className="flex h-[min(36rem,calc(100dvh-2rem))] flex-col gap-0 overflow-hidden p-0 sm:max-w-xl">
+                <DialogHeader className="shrink-0 border-b p-6 pr-12">
                     <DialogTitle>
                         {environment
                             ? `Edit ${environment.name}`
@@ -58,53 +58,62 @@ export default function EnvironmentDialog({ environment, children }: Props) {
                     {...form}
                     options={{ preserveScroll: true }}
                     onSuccess={() => setOpen(false)}
-                    className="space-y-4"
+                    className="flex min-h-0 flex-1 flex-col"
                 >
                     {({ processing, errors }) => (
                         <>
-                            <Field id="name" label="Name" error={errors.name}>
-                                <Input
-                                    id="name"
-                                    name="name"
-                                    defaultValue={environment?.name}
-                                    maxLength={50}
-                                    required
-                                />
-                            </Field>
-                            {!environment && (
+                            <div className="min-h-0 flex-1 space-y-4 overflow-x-hidden overflow-y-auto p-6">
                                 <Field
-                                    id="image"
-                                    label="Docker image"
-                                    error={errors.image}
+                                    id="name"
+                                    label="Name"
+                                    error={errors.name}
                                 >
                                     <Input
-                                        id="image"
-                                        name="image"
-                                        list="images"
-                                        defaultValue={images[0]}
+                                        id="name"
+                                        name="name"
+                                        defaultValue={environment?.name}
+                                        maxLength={50}
                                         required
                                     />
-                                    <datalist id="images">
-                                        {images.map((image) => (
-                                            <option key={image} value={image} />
-                                        ))}
-                                    </datalist>
                                 </Field>
-                            )}
-                            <Field
-                                id="folder"
-                                label="Projects folder on the server"
-                                error={errors.folder}
-                            >
-                                <FolderPicker
+                                {!environment && (
+                                    <Field
+                                        id="image"
+                                        label="Docker image"
+                                        error={errors.image}
+                                    >
+                                        <Input
+                                            id="image"
+                                            name="image"
+                                            list="images"
+                                            defaultValue={images[0]}
+                                            required
+                                        />
+                                        <datalist id="images">
+                                            {images.map((image) => (
+                                                <option
+                                                    key={image}
+                                                    value={image}
+                                                />
+                                            ))}
+                                        </datalist>
+                                    </Field>
+                                )}
+                                <Field
                                     id="folder"
-                                    name="folder"
-                                    defaultValue={environment?.folder}
-                                    placeholder="Leave empty for ~/ownshell/name"
-                                    required={Boolean(environment)}
-                                />
-                            </Field>
-                            <DialogFooter>
+                                    label="Projects folder on the server"
+                                    error={errors.folder}
+                                >
+                                    <FolderPicker
+                                        id="folder"
+                                        name="folder"
+                                        defaultValue={environment?.folder}
+                                        placeholder="Leave empty for ~/ownshell/name"
+                                        required={Boolean(environment)}
+                                    />
+                                </Field>
+                            </div>
+                            <DialogFooter className="shrink-0 border-t px-6 py-4">
                                 <Button disabled={processing}>
                                     {environment ? 'Save' : 'Create'}
                                 </Button>

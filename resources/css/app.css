@@ -8,6 +8,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+    --default-transition-duration: 300ms;
+
     --font-sans:
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
@@ -139,5 +141,27 @@
 
     body {
         @apply bg-background text-foreground;
+    }
+}
+
+@layer base {
+    *,
+    ::before,
+    ::after {
+        --tw-animation-duration: 300ms;
+    }
+}
+
+[data-sonner-toast] {
+    transition-duration: 300ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
     }
 }

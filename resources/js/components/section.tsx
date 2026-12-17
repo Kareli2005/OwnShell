@@ -18,7 +18,7 @@ export default function Section({
     return (
         <section
             id={id}
-            className="scroll-mt-4 overflow-hidden rounded-xl border bg-card shadow-xs"
+            className="animate-in scroll-mt-4 overflow-hidden rounded-xl border bg-card shadow-xs fade-in slide-in-from-bottom-2"
         >
             <header className="flex items-center gap-3 border-b px-6 py-4">
                 <span className="rounded-lg bg-muted p-2">
