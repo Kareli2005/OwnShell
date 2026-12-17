@@ -43,7 +43,7 @@ export function PendingFiles({
                         <button
                             type="button"
                             aria-label={`Remove ${name}`}
-                            className="absolute -top-1.5 -right-1.5 rounded-full border bg-background p-0.5 shadow-sm hover:bg-accent"
+                            className="absolute -top-1.5 -right-1.5 rounded-full border bg-background p-0.5 shadow-sm hover:bg-accent pointer-coarse:p-1.5"
                             onClick={() => onRemove(attachment)}
                         >
                             <X className="size-3" />

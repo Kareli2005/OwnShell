@@ -3,6 +3,7 @@ import {
     ArrowDown,
     Code,
     Gauge,
+    Menu,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
@@ -21,11 +22,13 @@ import type { Item, Session } from '@/components/agent/types';
 import UsagePanel from '@/components/agent/usage-panel';
 import { useAgent } from '@/components/agent/use-agent';
 import { useAttachments } from '@/components/agent/use-attachments';
+import { useLayout } from '@/components/agent/use-layout';
 import SideRail from '@/components/side-rail';
 import SlidePanel from '@/components/slide-panel';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
+import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -59,8 +62,6 @@ const chatInUrl = () =>
     new URLSearchParams(window.location.search).get('chat') ??
     crypto.randomUUID();
 
-const isWide = () => window.innerWidth >= 768;
-
 /** Put tool calls that follow each other together, leaving out answered requests. */
 function toRows(items: Item[]): Item[][] {
     const rows: Item[][] = [];
@@ -87,8 +88,13 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const [chatId, setChatId] = useState(chatInUrl);
     const [text, setText] = useState('');
     const [history, setHistory] = useState<Session[]>([]);
-    const [sidebar, setSidebar] = useState(isWide);
-    const [details, setDetails] = useState(() => window.innerWidth >= 1280);
+    const { layout, docked } = useLayout();
+    const phone = layout === 'phone';
+    const desktop = layout === 'desktop';
+    const wide = () => desktop && window.innerWidth >= 1280;
+    const [sidebar, setSidebar] = useState(docked);
+    const [details, setDetails] = useState(wide);
+    const [shape, setShape] = useState({ layout, docked });
     const [away, setAway] = useState(false);
     const chat = useAgent(project, chatId);
     const files = useAttachments(project, chatId);
@@ -98,6 +104,12 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const rows = toRows(chat.items);
     const waiting = chat.items.some(({ status }) => status === 'pending');
     const title = history.find(({ id }) => id === chatId)?.title;
+
+    if (shape.layout !== layout || shape.docked !== docked) {
+        setShape({ layout, docked });
+        setSidebar(docked);
+        setDetails(wide());
+    }
 
     const refresh = useCallback(
         () =>
@@ -109,7 +121,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     const open = (id: string) => {
         setChatId(id);
-        setSidebar((shown) => shown && isWide());
+        setSidebar((shown) => shown && docked);
     };
 
     const toBottom = () => {
@@ -148,6 +160,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 </p>
             )}
             <Composer
+                compact={phone}
                 text={text}
                 onText={setText}
                 attachments={files.attachments}
@@ -197,7 +210,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         <Markdown text={item.text ?? ''} />
                         <CopyButton
                             text={() => item.text ?? ''}
-                            className="mt-1 -ml-1.5 opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100"
+                            className="mt-1 -ml-1.5 opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
                         />
                     </div>
                 );
@@ -257,11 +270,76 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         ...(chat.usage?.limits ?? []).map(({ percent }) => percent),
     );
 
+    const usageSummary = [
+        model,
+        context ? `Context ${Math.round(context.percent)}%` : 'Usage',
+        tightest > 0 && `Plan ${Math.round(tightest)}%`,
+    ]
+        .filter(Boolean)
+        .join(' · ');
+
+    const chats = (
+        <aside className="flex h-full min-h-0 flex-col border-r bg-sidebar">
+            <div className="flex items-center gap-1 border-b py-1 pr-2 pl-3 text-sm">
+                {docked ? (
+                    <>
+                        <span className="flex-1 font-medium">Chats</span>
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8 pointer-coarse:size-11"
+                            aria-label="Hide the chats"
+                            title="Hide the chats"
+                            onClick={() => setSidebar(false)}
+                        >
+                            <PanelLeftClose />
+                        </Button>
+                    </>
+                ) : (
+                    <SheetTitle className="flex h-11 items-center text-sm font-medium">
+                        Chats
+                    </SheetTitle>
+                )}
+            </div>
+            <div className="px-3 pt-3">
+                <Button
+                    size="sm"
+                    className="w-full pointer-coarse:h-11"
+                    onClick={() => open(crypto.randomUUID())}
+                >
+                    <Plus />
+                    New chat
+                </Button>
+            </div>
+            <ChatList sessions={history} active={chatId} onOpen={open} />
+        </aside>
+    );
+
+    const usage = (
+        <UsagePanel usage={chat.usage} ready={chat.ready} model={model} />
+    );
+
     return (
         <div className="flex h-dvh flex-col overflow-hidden">
             <Head title={`${title ?? name} - Agent`} />
 
-            <header className="flex items-center gap-3 border-b px-3 py-2 text-sm">
+            <header
+                className={cn(
+                    'flex items-center gap-3 border-b px-3 py-2 text-sm',
+                    phone && 'gap-1 px-1.5 py-1',
+                )}
+            >
+                {phone && (
+                    <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-11"
+                        aria-label="Show the chats"
+                        onClick={() => setSidebar(true)}
+                    >
+                        <Menu />
+                    </Button>
+                )}
                 <a
                     href={dashboard().url}
                     target="_blank"
@@ -269,105 +347,115 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     aria-label="Dashboard"
                     className="flex shrink-0 items-center gap-1"
                 >
-                    <AppLogo />
+                    {phone ? <AppLogoIcon className="size-6" /> : <AppLogo />}
                 </a>
                 <span className="text-muted-foreground">/</span>
                 <a
                     href={show(project).url}
                     target="_blank"
                     rel="noopener"
-                    className="truncate font-medium hover:underline"
+                    className="min-w-0 truncate font-medium hover:underline"
                 >
                     {name}
                 </a>
-                <span className="hidden truncate text-muted-foreground sm:inline">
-                    {environment.name}
-                </span>
+                {!phone && (
+                    <span className="truncate text-muted-foreground">
+                        {environment.name}
+                    </span>
+                )}
                 <span className="ml-auto" />
                 {!chat.ready && (
                     <Spinner
-                        className="text-muted-foreground"
+                        className="shrink-0 text-muted-foreground"
                         aria-label="Connecting"
                     />
+                )}
+                {phone && (
+                    <Button
+                        size="icon"
+                        variant="ghost"
+                        className="size-11"
+                        aria-label="New chat"
+                        onClick={() => open(crypto.randomUUID())}
+                    >
+                        <Plus />
+                    </Button>
                 )}
                 <Button
                     size="sm"
                     variant={details ? 'secondary' : 'outline'}
+                    className="pointer-coarse:h-10"
                     aria-pressed={details}
                     aria-label="Usage"
                     onClick={() => setDetails(!details)}
                 >
                     <Gauge />
-                    <span className="hidden tabular-nums sm:inline">
-                        {model && `${model} · `}
-                        {context
-                            ? `Context ${Math.round(context.percent)}%`
-                            : 'Usage'}
-                        {tightest > 0 && ` · Plan ${Math.round(tightest)}%`}
-                    </span>
+                    {!phone ? (
+                        <span className="tabular-nums">{usageSummary}</span>
+                    ) : (
+                        context && (
+                            <span className="tabular-nums">
+                                {Math.round(context.percent)}%
+                            </span>
+                        )
+                    )}
                 </Button>
-                <Button size="sm" variant="outline" asChild>
-                    <a href={ide(project).url} target="_blank" rel="noopener">
+                <Button
+                    size="sm"
+                    variant="outline"
+                    className="pointer-coarse:h-10"
+                    asChild
+                >
+                    <a
+                        href={ide(project).url}
+                        target="_blank"
+                        rel="noopener"
+                        aria-label="IDE mode"
+                    >
                         <Code />
-                        <span className="hidden sm:inline">IDE mode</span>
+                        {!phone && <span>IDE mode</span>}
                     </a>
                 </Button>
             </header>
 
             <div className="relative flex min-h-0 flex-1">
-                <SlidePanel
-                    open={sidebar}
-                    side="left"
-                    size="16rem"
-                    keep
-                    className="max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-20"
-                >
-                    <aside className="flex h-full flex-col border-r bg-sidebar">
-                        <div className="flex items-center gap-1 border-b py-1 pr-2 pl-3 text-sm">
-                            <span className="flex-1 font-medium">Chats</span>
-                            <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-8"
-                                aria-label="Hide the chats"
-                                title="Hide the chats"
-                                onClick={() => setSidebar(false)}
-                            >
-                                <PanelLeftClose />
-                            </Button>
-                        </div>
-                        <div className="px-3 pt-3">
-                            <Button
-                                size="sm"
-                                className="w-full"
-                                onClick={() => open(crypto.randomUUID())}
-                            >
-                                <Plus />
-                                New chat
-                            </Button>
-                        </div>
-                        <ChatList
-                            sessions={history}
-                            active={chatId}
-                            onOpen={open}
-                        />
-                    </aside>
-                </SlidePanel>
-                <SideRail
-                    open={!sidebar}
-                    actions={[
-                        {
-                            icon: PanelLeftOpen,
-                            label: 'Show the chats',
-                            onClick: () => setSidebar(true),
-                        },
-                        {
-                            icon: Plus,
-                            label: 'New chat',
-                            onClick: () => open(crypto.randomUUID()),
-                        },
-                    ]}
-                />
+                {docked ? (
+                    <SlidePanel
+                        open={sidebar}
+                        side="left"
+                        size={desktop ? '16rem' : '18rem'}
+                        keep
+                    >
+                        {chats}
+                    </SlidePanel>
+                ) : (
+                    <Sheet open={sidebar} onOpenChange={setSidebar}>
+                        <SheetContent
+                            side="left"
+                            className="w-[85%] max-w-xs gap-0"
+                            aria-describedby={undefined}
+                        >
+                            {chats}
+                        </SheetContent>
+                    </Sheet>
+                )}
+                {!phone && (
+                    <SideRail
+                        open={!sidebar || !docked}
+                        actions={[
+                            {
+                                icon: PanelLeftOpen,
+                                label: 'Show the chats',
+                                onClick: () => setSidebar(true),
+                            },
+                            {
+                                icon: Plus,
+                                label: 'New chat',
+                                onClick: () => open(crypto.randomUUID()),
+                            },
+                        ]}
+                    />
+                )}
 
                 <main
                     className="relative flex min-w-0 flex-1 flex-col"
@@ -396,33 +484,49 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         </div>
                     )}
                     {rows.length === 0 ? (
-                        <div className="flex flex-1 animate-in flex-col items-center justify-center gap-6 overflow-y-auto px-4 pb-28 fade-in-0">
-                            <div className="flex flex-col items-center gap-4 text-center">
+                        <div
+                            className={cn(
+                                'flex min-h-0 flex-1 animate-in flex-col items-center gap-6 overflow-y-auto px-4 fade-in-0',
+                                phone ? 'gap-3 px-2 pb-2' : 'pb-28',
+                            )}
+                        >
+                            <div className="mt-auto flex flex-col items-center gap-4 text-center">
                                 <AppLogoIcon className="size-10" />
                                 <h1 className="text-xl font-semibold tracking-tight">
                                     What should we work on in {name}?
                                 </h1>
                             </div>
-                            {composer}
-                            <div className="flex max-w-3xl flex-wrap justify-center gap-2">
+                            {!phone && composer}
+                            <div
+                                className={cn(
+                                    'flex max-w-3xl flex-wrap justify-center gap-2',
+                                    phone
+                                        ? 'mt-auto grid w-full grid-cols-2'
+                                        : 'mb-auto',
+                                )}
+                            >
                                 {suggestions.map(([label, prompt]) => (
                                     <Button
                                         key={label}
                                         size="sm"
                                         variant="outline"
-                                        className="font-normal"
+                                        className="font-normal pointer-coarse:h-11"
                                         onClick={() => setText(prompt)}
                                     >
                                         {label}
                                     </Button>
                                 ))}
                             </div>
+                            {phone && composer}
                         </div>
                     ) : (
                         <>
                             <div
                                 ref={scroller}
-                                className="min-h-0 flex-1 overflow-y-auto px-4"
+                                className={cn(
+                                    'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4',
+                                    phone && 'px-3',
+                                )}
                                 onScroll={({ currentTarget: box }) => {
                                     follow.current =
                                         box.scrollHeight -
@@ -452,13 +556,18 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                                     )}
                                 </div>
                             </div>
-                            <div className="relative px-4 pb-4">
+                            <div
+                                className={cn(
+                                    'relative px-4 pb-4',
+                                    phone && 'px-2 pb-2',
+                                )}
+                            >
                                 <Button
                                     size="icon"
                                     variant="outline"
                                     inert={!away}
                                     className={cn(
-                                        'absolute -top-12 left-1/2 size-8 -translate-x-1/2 transition-[opacity,translate]',
+                                        'absolute -top-12 left-1/2 size-8 -translate-x-1/2 transition-[opacity,translate] pointer-coarse:size-10',
                                         !away && 'translate-y-2 opacity-0',
                                     )}
                                     aria-label="Go to the latest message"
@@ -472,21 +581,37 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     )}
                 </main>
 
-                <SlidePanel
-                    open={details}
-                    side="right"
-                    size="18rem"
-                    className="max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10"
-                >
-                    <aside className="h-full overflow-y-auto border-l bg-background p-3">
-                        <UsagePanel
-                            usage={chat.usage}
-                            ready={chat.ready}
-                            model={model}
-                        />
-                    </aside>
-                </SlidePanel>
+                {desktop && (
+                    <SlidePanel
+                        open={details}
+                        side="right"
+                        size="18rem"
+                        className="max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10"
+                    >
+                        <aside className="h-full overflow-y-auto border-l bg-background p-3">
+                            {usage}
+                        </aside>
+                    </SlidePanel>
+                )}
             </div>
+
+            {!desktop && (
+                <Sheet open={details} onOpenChange={setDetails}>
+                    <SheetContent
+                        side={phone ? 'bottom' : 'right'}
+                        className={cn(
+                            'gap-0',
+                            phone ? 'max-h-[80dvh] rounded-t-2xl' : 'w-80',
+                        )}
+                        aria-describedby={undefined}
+                    >
+                        <SheetTitle className="p-4 pb-1">Usage</SheetTitle>
+                        <div className="min-h-0 overflow-y-auto overscroll-contain p-3">
+                            {usage}
+                        </div>
+                    </SheetContent>
+                </Sheet>
+            )}
         </div>
     );
 }

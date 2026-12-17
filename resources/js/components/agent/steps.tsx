@@ -13,7 +13,7 @@ import { Spinner } from '@/components/ui/spinner';
 type Props = { items: Item[]; root: string; running: boolean };
 
 const trigger =
-    'group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
+    'group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-muted-foreground transition-colors hover:bg-muted hover:text-foreground pointer-coarse:py-2.5';
 const chevron =
     'size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90';
 
