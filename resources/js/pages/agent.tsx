@@ -3,7 +3,6 @@ import {
     ArrowDown,
     Code,
     Gauge,
-    LoaderCircle,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
@@ -25,6 +24,7 @@ import SlidePanel from '@/components/slide-panel';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { dashboard, ide } from '@/routes';
@@ -268,8 +268,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 </span>
                 <span className="ml-auto" />
                 {!chat.ready && (
-                    <LoaderCircle
-                        className="size-4 animate-spin text-muted-foreground"
+                    <Spinner
+                        className="text-muted-foreground"
                         aria-label="Connecting"
                     />
                 )}

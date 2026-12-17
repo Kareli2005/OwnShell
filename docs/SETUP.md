@@ -48,6 +48,16 @@ sudo sh scripts/setup.sh
 sudo docker compose exec -u dev app npm run build
 ```
 
+## Automatic updates
+
+`scripts/deploy.sh` updates a copy that is on `main` whenever `origin/main` changes. Run it every minute from the crontab of the user who owns the copy:
+
+```
+* * * * * flock -n /tmp/ownshell-deploy.lock sh /path/to/OwnShell/scripts/deploy.sh >> $HOME/ownshell-deploy.log 2>&1
+```
+
+Changes to `scripts/install-server-terminal.sh` or `docker/proxy/` still need `sudo sh scripts/setup.sh`.
+
 ## Environments
 
 A new install has one environment: this server, with its projects in `/projects-<name>`. Docker environments are added on the Environments page. Each one has its own projects folder on the server, shown as `/projects` inside its container. Changing that folder replaces the container, so anything installed inside it is lost; project files are kept.

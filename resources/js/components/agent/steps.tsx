@@ -1,4 +1,4 @@
-import { ChevronRight, CircleAlert, LoaderCircle } from 'lucide-react';
+import { ChevronRight, CircleAlert } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { kindOf, subject, summary } from '@/components/agent/describe';
 import ToolDetails from '@/components/agent/tool-details';
@@ -8,6 +8,7 @@ import {
     CollapsibleContent,
     CollapsibleTrigger,
 } from '@/components/ui/collapsible';
+import { Spinner } from '@/components/ui/spinner';
 
 type Props = { items: Item[]; root: string; running: boolean };
 
@@ -47,7 +48,7 @@ function Step({
         <Collapsible className="text-sm">
             <CollapsibleTrigger className={trigger}>
                 {item.result === undefined && running ? (
-                    <LoaderCircle className="size-4 shrink-0 animate-spin" />
+                    <Spinner className="shrink-0" />
                 ) : item.error ? (
                     <CircleAlert className="size-4 shrink-0 text-destructive-foreground" />
                 ) : (
