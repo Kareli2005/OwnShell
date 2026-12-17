@@ -1,7 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Folder, FolderGit2 } from 'lucide-react';
 import ConfirmDelete from '@/components/confirm-delete';
-import NewProjectForm from '@/components/projects/new-project-form';
+import NewProjectDialog from '@/components/projects/new-project-dialog';
 import type { Project, ProjectGroup } from '@/components/projects/types';
 import TablePage from '@/layouts/page/table-page';
 import type { Column } from '@/layouts/page/table-page';
@@ -71,24 +71,20 @@ export default function Projects({
         <TablePage
             title="Projects"
             description="Open a project or start one"
+            actions={<NewProjectDialog environments={environments} />}
             columns={columns}
             items={rows}
             itemKey={({ environment, project }) =>
                 `${environment.id}/${project.name}`
             }
             empty="No projects yet."
-            toolbar={
-                <>
-                    <NewProjectForm environments={environments} />
-                    {environments
-                        .filter(({ error }) => error)
-                        .map(({ id, name, error }) => (
-                            <p key={id} className="text-sm text-destructive">
-                                {name}: {error}
-                            </p>
-                        ))}
-                </>
-            }
+            toolbar={environments
+                .filter(({ error }) => error)
+                .map(({ id, name, error }) => (
+                    <p key={id} className="text-sm text-destructive">
+                        {name}: {error}
+                    </p>
+                ))}
         />
     );
 }
