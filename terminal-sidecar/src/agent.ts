@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { query as sdkQuery, type PermissionResult, type PermissionUpdate, type Query, type SDKUserMessage } from '@anthropic-ai/claude-agent-sdk';
+import { NO_USAGE, readAccount, readContext, readModels, type Model, type Usage } from './agentUsage.ts';
 import { agentEnvironment, AgentRuntime } from './agentRuntime.ts';
 import type { Target } from './ptyManager.ts';
 import { parseEntries, titleOf, Transcript, type Entry, type Item } from './transcript.ts';
@@ -9,15 +10,20 @@ export type Mode = 'default' | 'acceptEdits' | 'plan';
 export type ChatEvent =
     | { type: 'item'; item: Item }
     | { type: 'delta'; id: string; text: string }
-    | { type: 'state'; running: boolean; mode: Mode; model: string };
+    | ({ type: 'state' } & ChatState)
+    | { type: 'usage'; usage: Usage };
+
+export type ChatState = { running: boolean; mode: Mode; model: string; effort: string; answering: string | null; models: Model[] };
 
 export type ChatListener = (event: ChatEvent) => void;
 
 export type Answer = { allow: boolean; always?: boolean; answers?: Record<string, string> };
 
 const MODES: Mode[] = ['default', 'acceptEdits', 'plan'];
-const MODELS = ['', 'opus', 'sonnet', 'haiku'];
+const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 const IDLE_TTL = 30 * 60 * 1000;
+const UNUSED_TTL = 30 * 1000;
+const CONTEXT_INTERVAL = 5000;
 
 export const isChatId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 
@@ -30,9 +36,16 @@ export class Chat {
     private transcript = new Transcript();
     private pending = new Map<string, (answer: Answer) => void>();
     private query?: Query;
+    private starting?: Promise<void>;
+    private used = false;
+    private models: Model[] = [];
+    private usage: Usage = NO_USAGE;
+    private effort = '';
+    private contextReadAt = 0;
     private push?: (message: SDKUserMessage | null) => void;
     private saved = false;
     private running = false;
+    private closed = false;
     private mode: Mode = 'default';
     private model = '';
     private draft?: string;
@@ -48,14 +61,20 @@ export class Chat {
         this.runtime = runtime;
         this.run = run;
         this.ready = this.load();
+        this.ready.then(() => this.warm()).catch(() => {});
     }
 
     get busy(): boolean {
         return this.running;
     }
 
+    /** How long to keep the process once nobody is watching. */
+    get ttl(): number {
+        return this.used ? IDLE_TTL : UNUSED_TTL;
+    }
+
     snapshot() {
-        return { items: [...this.transcript.items.values()], running: this.running, mode: this.mode, model: this.model };
+        return { items: [...this.transcript.items.values()], usage: this.usage, ...this.state() };
     }
 
     async send(text: string): Promise<void> {
@@ -65,13 +84,12 @@ export class Chat {
             return;
         }
 
+        this.used = true;
         this.show({ id: randomUUID(), kind: 'user', text });
         this.setRunning(true);
 
         try {
-            if (!this.query) {
-                await this.start();
-            }
+            await this.warm();
 
             this.push!({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null });
         } catch (error) {
@@ -93,11 +111,23 @@ export class Chat {
     }
 
     async setModel(model: string): Promise<void> {
-        if (MODELS.includes(model)) {
+        await this.warm();
+
+        if (this.models.some(({ value }) => value === model)) {
             this.model = model;
-            await this.query?.setModel(model || undefined).catch(() => {});
+            await this.query?.setModel(model || undefined);
             this.emitState();
+            void this.refreshUsage();
         }
+    }
+
+    async setEffort(effort: string): Promise<void> {
+        const level = EFFORTS.find((one) => one === effort) ?? null;
+
+        await this.warm();
+        await this.query?.applyFlagSettings({ effortLevel: level });
+        this.effort = level ?? '';
+        this.emitState();
     }
 
     answer(requestId: string, answer: Answer): void {
@@ -105,6 +135,7 @@ export class Chat {
     }
 
     close(): void {
+        this.closed = true;
         clearTimeout(this.timer);
         this.denyAll();
         this.push?.(null);
@@ -122,6 +153,17 @@ export class Chat {
                 .filter((entry) => entry.type === 'user' || entry.type === 'assistant')
                 .forEach((entry) => this.transcript.apply(entry));
         }
+    }
+
+    /** Start Claude Code ahead of the first message, so its models and limits can be shown. */
+    private warm(): Promise<void> {
+        if (this.query) {
+            return Promise.resolve();
+        }
+
+        this.starting ??= this.start().finally(() => (this.starting = undefined));
+
+        return this.starting;
     }
 
     private async start(): Promise<void> {
@@ -174,8 +216,13 @@ export class Chat {
             },
         });
 
+        if (this.closed) {
+            return query.close();
+        }
+
         this.query = query;
         void this.consume(query);
+        void this.describe(query);
     }
 
     private async consume(query: Query): Promise<void> {
@@ -190,7 +237,7 @@ export class Chat {
                 this.fail('Claude Code stopped unexpectedly.');
             }
         } catch (error) {
-            if (this.query === query) {
+            if (this.query === query && this.running) {
                 this.fail((error as Error).message);
             }
         }
@@ -200,13 +247,55 @@ export class Chat {
         }
     }
 
+    /** Load the models, the chosen effort and the usage of a new process. */
+    private async describe(query: Query): Promise<void> {
+        try {
+            this.models = await readModels(query);
+            this.emitState();
+
+            if (this.effort) {
+                await query.applyFlagSettings({ effortLevel: this.effort as (typeof EFFORTS)[number] });
+            }
+        } catch {
+            // The chat works without this.
+        }
+
+        await this.refreshUsage();
+    }
+
+    private async refreshUsage(): Promise<void> {
+        await Promise.all([this.refreshContext(true), this.update(async (query) => readAccount(query))]);
+    }
+
+    private async refreshContext(now = false): Promise<void> {
+        if (now || Date.now() - this.contextReadAt > CONTEXT_INTERVAL) {
+            this.contextReadAt = Date.now();
+            await this.update(async (query) => ({ context: await readContext(query) }));
+        }
+    }
+
+    private async update(read: (query: Query) => Promise<Partial<Usage>>): Promise<void> {
+        try {
+            if (this.query) {
+                const fresh = await read(this.query);
+
+                this.usage = { ...this.usage, ...fresh };
+                this.emit({ type: 'usage', usage: this.usage });
+            }
+        } catch {
+            // Older versions do not report this; the last known values stay.
+        }
+    }
+
     private receive(message: Entry & Record<string, any>): void {
         if (message.type === 'system' && message.subtype === 'init') {
             this.saved = true;
         } else if (message.type === 'stream_event' && !message.parent_tool_use_id) {
             const { type, content_block: block, delta } = message.event;
 
-            if (type === 'content_block_start' && block.type === 'text') {
+            if (type === 'message_start') {
+                this.noteModel(this.transcript.using(message.event.message?.model));
+            } else if (type === 'content_block_start' && block.type === 'text') {
                 this.draft = randomUUID();
                 this.show({ id: this.draft, kind: 'text', text: '' });
             } else if (type === 'content_block_delta' && delta.type === 'text_delta' && this.draft) {
@@ -223,6 +312,10 @@ export class Chat {
             }
 
             changed.filter((item) => item.kind !== 'user').forEach((item) => this.emit({ type: 'item', item }));
+
+            if (message.type === 'user') {
+                void this.refreshContext();
+            }
         } else if (message.type === 'result') {
             this.draft = undefined;
 
@@ -231,7 +324,13 @@ export class Chat {
             }
 
             this.setRunning(false);
+            void this.refreshUsage();
         }
+    }
+
+    private noteModel(changed: Item[]): void {
+        changed.forEach((item) => this.emit({ type: 'item', item }));
+        this.emitState();
     }
 
     /** Hold a tool call until someone on the page approves or denies it. */
@@ -289,7 +388,18 @@ export class Chat {
     }
 
     private emitState(): void {
-        this.emit({ type: 'state', running: this.running, mode: this.mode, model: this.model });
+        this.emit({ type: 'state', ...this.state() });
+    }
+
+    private state(): ChatState {
+        return {
+            running: this.running,
+            mode: this.mode,
+            model: this.model,
+            effort: this.effort,
+            answering: this.transcript.model,
+            models: this.models,
+        };
     }
 
     private emit(event: ChatEvent): void {
@@ -374,7 +484,7 @@ export class AgentManager {
 
             chat.close();
             this.chats.delete(key);
-        }, IDLE_TTL);
+        }, chat.ttl);
         chat.timer.unref();
     }
 }

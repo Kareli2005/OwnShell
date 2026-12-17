@@ -1,5 +1,5 @@
 import { Link, setLayoutProps } from '@inertiajs/react';
-import { ArrowLeft, Code, Sparkles } from 'lucide-react';
+import { ArrowLeft, Bot, Code } from 'lucide-react';
 import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
 import BasePage from '@/layouts/page/base-page';
@@ -47,7 +47,7 @@ export default function Project({
                                 target="_blank"
                                 rel="noopener"
                             >
-                                <Sparkles />
+                                <Bot />
                                 Agent mode
                             </a>
                         </Button>

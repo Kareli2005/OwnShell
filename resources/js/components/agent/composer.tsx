@@ -1,7 +1,8 @@
 import { ArrowUp, FilePen, Hand, ListChecks, Square } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
-import type { Mode } from '@/components/agent/types';
+import ModelMenu from '@/components/agent/model-menu';
+import type { Mode, Model } from '@/components/agent/types';
 import { Button } from '@/components/ui/button';
 import {
     Select,
@@ -17,27 +18,20 @@ const modes: [Mode, string, LucideIcon][] = [
     ['plan', 'Plan only', ListChecks],
 ];
 
-const models: [string, string][] = [
-    ['default', 'Default model'],
-    ['opus', 'Opus'],
-    ['sonnet', 'Sonnet'],
-    ['haiku', 'Haiku'],
-];
-
-const select =
-    'rounded-full border-0 text-muted-foreground shadow-none hover:bg-muted hover:text-foreground dark:bg-transparent dark:hover:bg-muted';
-
 type Props = {
     text: string;
     onText: (text: string) => void;
     ready: boolean;
     running: boolean;
     mode: Mode;
+    models: Model[];
     model: string;
+    effort: string;
     onSubmit: (text: string) => void;
     onStop: () => void;
     onMode: (mode: Mode) => void;
     onModel: (model: string) => void;
+    onEffort: (effort: string) => void;
 };
 
 export default function Composer({
@@ -46,11 +40,14 @@ export default function Composer({
     ready,
     running,
     mode,
+    models,
     model,
+    effort,
     onSubmit,
     onStop,
     onMode,
     onModel,
+    onEffort,
 }: Props) {
     const field = useRef<HTMLTextAreaElement>(null);
     const sendable = ready && !running && text.trim() !== '';
@@ -65,7 +62,7 @@ export default function Composer({
     useEffect(() => field.current?.focus(), [ready]);
 
     return (
-        <div className="rounded-3xl border bg-card p-2.5 shadow-md transition-colors focus-within:border-ring">
+        <div className="rounded-xl border bg-card p-2 shadow-sm transition-colors focus-within:border-ring">
             <textarea
                 ref={field}
                 rows={1}
@@ -94,7 +91,7 @@ export default function Composer({
                 >
                     <SelectTrigger
                         size="sm"
-                        className={select}
+                        className="border-0 shadow-none hover:bg-accent dark:bg-transparent dark:hover:bg-accent max-sm:[&_[data-slot=select-value]]:text-[0px]"
                         aria-label="Permission mode"
                     >
                         <SelectValue />
@@ -109,32 +106,18 @@ export default function Composer({
                     </SelectContent>
                 </Select>
                 <span className="ml-auto" />
-                <Select
-                    value={model || 'default'}
-                    onValueChange={(value) =>
-                        onModel(value === 'default' ? '' : value)
-                    }
-                >
-                    <SelectTrigger
-                        size="sm"
-                        className={select}
-                        aria-label="Model"
-                    >
-                        <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                        {models.map(([value, label]) => (
-                            <SelectItem key={value} value={value}>
-                                {label}
-                            </SelectItem>
-                        ))}
-                    </SelectContent>
-                </Select>
+                <ModelMenu
+                    models={models}
+                    model={model}
+                    effort={effort}
+                    onModel={onModel}
+                    onEffort={onEffort}
+                />
                 {running ? (
                     <Button
                         size="icon"
                         variant="secondary"
-                        className="size-9 rounded-full"
+                        className="size-8"
                         aria-label="Stop"
                         onClick={onStop}
                     >
@@ -143,7 +126,7 @@ export default function Composer({
                 ) : (
                     <Button
                         size="icon"
-                        className="size-9 rounded-full"
+                        className="size-8"
                         aria-label="Send"
                         disabled={!sendable}
                         onClick={submit}

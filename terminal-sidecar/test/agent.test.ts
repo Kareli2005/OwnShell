@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { AgentManager, type ChatEvent } from '../src/agent.ts';
 import { AgentRuntime } from '../src/agentRuntime.ts';
-import { titleOf, parseEntries } from '../src/transcript.ts';
+import { titleOf, parseEntries, Transcript } from '../src/transcript.ts';
 
 const ID = '11111111-2222-3333-4444-555555555555';
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
@@ -36,7 +36,18 @@ const fakeQuery = (seen: Record<string, unknown>) =>
             }
         })();
 
-        return Object.assign(messages, { close() {}, async interrupt() {}, async setPermissionMode() {}, async setModel() {} });
+        return Object.assign(messages, { close() {}, async interrupt() {}, async setPermissionMode() {}, async setModel(model: string) { seen.chosen = model; },
+            async applyFlagSettings(settings: object) { seen.settings = settings; },
+            async supportedModels() { return [{ value: 'default', resolvedModel: 'big', displayName: 'Default', description: '' }, { value: 'small', resolvedModel: 'small-1', displayName: 'Small', description: '', supportedEffortLevels: ['low'] }]; },
+            async getContextUsage() { return { totalTokens: 10, maxTokens: 100, percentage: 10, categories: [{ name: 'Messages', tokens: 10, kind: 'used' }, { name: 'Free space', tokens: 90, kind: 'free' }] }; },
+            async usage_EXPERIMENTAL_MAY_CHANGE_DO_NOT_RELY_ON_THIS_API_YET() {
+                return {
+                    session: { total_cost_usd: 0.5, model_usage: { big: { inputTokens: 1, outputTokens: 2, cacheReadInputTokens: 3, cacheCreationInputTokens: 4 } } },
+                    subscription_type: 'pro',
+                    rate_limits: { five_hour: { utilization: 9, resets_at: null }, seven_day_opus: null, extra_usage: { is_enabled: true, used_credits: 150, monthly_limit: 4000, currency: 'USD', decimal_places: 2 } },
+                };
+            },
+        });
     }) as any;
 
 test('relays a turn and waits for approval', async () => {
@@ -103,6 +114,35 @@ test('reopens a saved conversation', async () => {
     await tick();
     assert.equal(seen.resume, ID);
     manager.closeAll();
+});
+
+test('reports models, usage and model changes', async () => {
+    const seen: any = {};
+    const manager = new AgentManager(new FakeRuntime(), fakeQuery(seen));
+    const chat = manager.attach('key', ID, { cwd: '/tmp' }, () => {});
+
+    await tick();
+
+    const { usage, models } = chat.snapshot();
+
+    assert.deepEqual(models.map(({ value }) => value), ['', 'small']);
+    assert.deepEqual(usage.context, { used: 10, max: 100, percent: 10, parts: [{ name: 'Messages', tokens: 10 }] });
+    assert.deepEqual(usage.tokens, { input: 5, output: 2, cached: 3 });
+    assert.deepEqual(usage.limits, [{ label: '5-hour limit', percent: 9, resetsAt: null }]);
+    assert.deepEqual(usage.credits, { enabled: true, used: 1.5, limit: 40, currency: 'USD' });
+
+    await chat.setModel('unknown');
+    assert.equal(chat.snapshot().model, '');
+    await chat.setModel('small');
+    assert.equal(seen.chosen, 'small');
+    await chat.setEffort('low');
+    assert.deepEqual(seen.settings, { effortLevel: 'low' });
+    manager.closeAll();
+
+    const transcript = new Transcript();
+    const reply = (model: string) => ({ type: 'assistant', message: { model, content: [{ type: 'text', text: 'Hi.' }] } });
+
+    assert.deepEqual([reply('a'), reply('a'), reply('b')].flatMap((entry) => transcript.apply(entry)).map(({ kind }) => kind), ['text', 'text', 'model', 'text']);
 });
 
 test('refuses ids that are not conversation ids', () => {

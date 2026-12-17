@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto';
 
 export type Item = {
     id: string;
-    kind: 'user' | 'text' | 'tool' | 'permission' | 'notice';
+    kind: 'user' | 'text' | 'tool' | 'permission' | 'notice' | 'model';
     text?: string;
     name?: string;
     input?: Record<string, unknown>;
@@ -25,7 +25,7 @@ type Block = {
 
 export type Entry = {
     type: string;
-    message?: { content?: string | Block[] };
+    message?: { content?: string | Block[]; model?: string };
     parent_tool_use_id?: string | null;
     isSidechain?: boolean;
     isMeta?: boolean;
@@ -47,6 +47,19 @@ const textOf = (content: unknown): string =>
 /** The messages of one conversation, in the shape the page shows them. */
 export class Transcript {
     items = new Map<string, Item>();
+    model: string | null = null;
+
+    /** Note which model is answering and return a marker when it changed. */
+    using(model: string | undefined): Item[] {
+        if (!model || model.startsWith('<') || model === this.model) {
+            return [];
+        }
+
+        const changed = this.model !== null;
+        this.model = model;
+
+        return changed ? [this.upsert({ id: randomUUID(), kind: 'model', text: model })] : [];
+    }
 
     upsert(item: Item): Item {
         this.items.set(item.id, item);
@@ -63,7 +76,7 @@ export class Transcript {
         }
 
         const blocks: Block[] = typeof content === 'string' ? [{ type: 'text', text: content }] : content;
-        const changed: Item[] = [];
+        const changed: Item[] = entry.type === 'assistant' ? this.using(entry.message?.model) : [];
 
         for (const block of blocks) {
             if (block.type === 'text' && block.text?.trim()) {

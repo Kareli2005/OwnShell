@@ -1,22 +1,27 @@
 import { Head, router } from '@inertiajs/react';
 import {
     ArrowDown,
-    ArrowLeft,
     Code,
+    Gauge,
     LoaderCircle,
-    PanelLeft,
+    PanelLeftClose,
+    PanelLeftOpen,
     Plus,
+    RefreshCw,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import ChatList from '@/components/agent/chat-list';
 import Composer from '@/components/agent/composer';
 import CopyButton from '@/components/agent/copy-button';
 import Markdown from '@/components/agent/markdown';
+import { modelName } from '@/components/agent/model-menu';
 import PermissionCard from '@/components/agent/permission-card';
 import Steps from '@/components/agent/steps';
 import type { Item, Session } from '@/components/agent/types';
+import UsagePanel from '@/components/agent/usage-panel';
 import { useAgent } from '@/components/agent/use-agent';
 import AppLogo from '@/components/app-logo';
+import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -79,6 +84,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const [text, setText] = useState('');
     const [history, setHistory] = useState<Session[]>([]);
     const [sidebar, setSidebar] = useState(isWide);
+    const [details, setDetails] = useState(() => window.innerWidth >= 1280);
     const [away, setAway] = useState(false);
     const chat = useAgent(project, chatId);
     const scroller = useRef<HTMLDivElement>(null);
@@ -104,12 +110,6 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         follow.current = true;
         scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
     };
-
-    useEffect(() => {
-        document.documentElement.classList.add('agent-theme');
-
-        return () => document.documentElement.classList.remove('agent-theme');
-    }, []);
 
     useEffect(() => {
         if (!chat.running) {
@@ -147,7 +147,9 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 ready={chat.ready}
                 running={chat.running}
                 mode={chat.mode}
+                models={chat.models}
                 model={chat.model}
+                effort={chat.effort}
                 onSubmit={(message) => {
                     follow.current = true;
                     chat.submit(message);
@@ -155,6 +157,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 onStop={chat.stop}
                 onMode={chat.setMode}
                 onModel={chat.setModel}
+                onEffort={chat.setEffort}
             />
         </div>
     );
@@ -164,7 +167,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
             case 'user':
                 return (
                     <div className="flex justify-end pt-4">
-                        <p className="max-w-[85%] rounded-2xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
+                        <p className="max-w-[85%] rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
                             {item.text}
                         </p>
                     </div>
@@ -195,6 +198,16 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         onAnswer={(answer) => chat.answer(item.id, answer)}
                     />
                 );
+            case 'model':
+                return (
+                    <p className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
+                        <span className="flex items-center gap-1.5">
+                            <RefreshCw className="size-3" />
+                            Model changed to{' '}
+                            {modelName(chat.models, item.text ?? '')}
+                        </span>
+                    </p>
+                );
             default:
                 return (
                     <p
@@ -213,183 +226,206 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     const lastRow = rows.findLastIndex(([{ kind }]) => kind !== 'permission');
 
+    const context = chat.usage?.context;
+    const tightest = Math.max(
+        0,
+        ...(chat.usage?.limits ?? []).map(({ percent }) => percent),
+    );
+
     return (
-        <div className="flex h-dvh overflow-hidden">
+        <div className="flex h-dvh flex-col overflow-hidden">
             <Head title={`${title ?? name} - Agent`} />
 
-            {sidebar && (
-                <>
-                    <button
-                        type="button"
-                        aria-label="Close the chat list"
-                        className="fixed inset-0 z-20 bg-black/40 md:hidden"
-                        onClick={() => setSidebar(false)}
+            <header className="flex items-center gap-3 border-b px-3 py-2 text-sm">
+                <a
+                    href={dashboard().url}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label="Dashboard"
+                    className="flex shrink-0 items-center gap-1"
+                >
+                    <AppLogo />
+                </a>
+                <span className="text-muted-foreground">/</span>
+                <a
+                    href={show(project).url}
+                    target="_blank"
+                    rel="noopener"
+                    className="truncate font-medium hover:underline"
+                >
+                    {name}
+                </a>
+                <span className="hidden truncate text-muted-foreground sm:inline">
+                    {environment.name}
+                </span>
+                <span className="ml-auto" />
+                {!chat.ready && (
+                    <LoaderCircle
+                        className="size-4 animate-spin text-muted-foreground"
+                        aria-label="Connecting"
                     />
-                    <aside className="fixed inset-y-0 left-0 z-30 flex w-72 shrink-0 flex-col border-r bg-sidebar md:static">
-                        <div className="flex items-center justify-between px-3 py-3">
-                            <a
-                                href={dashboard().url}
-                                target="_blank"
-                                rel="noopener"
-                                aria-label="Dashboard"
-                                className="flex items-center gap-1"
+                )}
+                <Button
+                    size="sm"
+                    variant={details ? 'secondary' : 'outline'}
+                    aria-pressed={details}
+                    aria-label="Usage"
+                    onClick={() => setDetails(!details)}
+                >
+                    <Gauge />
+                    <span className="hidden tabular-nums sm:inline">
+                        {context
+                            ? `Context ${Math.round(context.percent)}%`
+                            : 'Usage'}
+                        {tightest > 0 && ` · Plan ${Math.round(tightest)}%`}
+                    </span>
+                </Button>
+                <Button size="sm" variant="outline" asChild>
+                    <a href={ide(project).url} target="_blank" rel="noopener">
+                        <Code />
+                        <span className="hidden sm:inline">IDE mode</span>
+                    </a>
+                </Button>
+            </header>
+
+            <div className="relative flex min-h-0 flex-1">
+                {sidebar ? (
+                    <aside className="absolute inset-y-0 left-0 z-20 flex w-64 shrink-0 flex-col border-r bg-sidebar md:static">
+                        <div className="flex items-center gap-1 p-2">
+                            <Button
+                                size="sm"
+                                className="flex-1"
+                                onClick={() => open(crypto.randomUUID())}
                             >
-                                <AppLogo />
-                            </a>
+                                <Plus />
+                                New chat
+                            </Button>
                             <Button
                                 size="icon"
                                 variant="ghost"
                                 className="size-8"
-                                aria-label="Hide the chat list"
+                                aria-label="Hide the chats"
+                                title="Hide the chats"
                                 onClick={() => setSidebar(false)}
                             >
-                                <PanelLeft />
+                                <PanelLeftClose />
                             </Button>
                         </div>
-                        <button
-                            type="button"
-                            className="mx-3 flex items-center gap-2 rounded-lg px-1.5 py-1.5 text-sm font-medium transition-colors hover:bg-sidebar-accent"
-                            onClick={() => open(crypto.randomUUID())}
-                        >
-                            <span className="flex size-6 items-center justify-center rounded-full bg-primary text-primary-foreground">
-                                <Plus className="size-4" />
-                            </span>
-                            New chat
-                        </button>
                         <ChatList
                             sessions={history}
                             active={chatId}
                             onOpen={open}
                         />
-                        <a
-                            href={show(project).url}
-                            className="flex items-center gap-2 border-t px-4 py-3 text-sm hover:bg-sidebar-accent"
-                        >
-                            <ArrowLeft className="size-4 shrink-0 text-muted-foreground" />
-                            <span className="min-w-0">
-                                <span className="block truncate font-medium">
-                                    {name}
-                                </span>
-                                <span className="block truncate text-xs text-muted-foreground">
-                                    {environment.name}
-                                </span>
-                            </span>
-                        </a>
                     </aside>
-                </>
-            )}
-
-            <div className="flex min-w-0 flex-1 flex-col">
-                <header className="flex h-14 shrink-0 items-center gap-2 px-3 text-sm">
-                    {!sidebar && (
-                        <>
-                            <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-8"
-                                aria-label="Show the chat list"
-                                onClick={() => setSidebar(true)}
-                            >
-                                <PanelLeft />
-                            </Button>
-                            <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-8"
-                                aria-label="New chat"
-                                onClick={() => open(crypto.randomUUID())}
-                            >
-                                <Plus />
-                            </Button>
-                        </>
-                    )}
-                    <p className="min-w-0 flex-1 truncate px-1 font-medium">
-                        {rows.length > 0 && (title ?? 'New chat')}
-                    </p>
-                    {!chat.ready && (
-                        <span className="flex items-center gap-2 text-muted-foreground">
-                            <LoaderCircle className="size-4 animate-spin" />
-                            Connecting
-                        </span>
-                    )}
-                    <Button variant="ghost" size="sm" asChild>
-                        <a
-                            href={ide(project).url}
-                            target="_blank"
-                            rel="noopener"
-                        >
-                            <Code />
-                            IDE
-                        </a>
-                    </Button>
-                </header>
-
-                {rows.length === 0 ? (
-                    <div className="flex flex-1 flex-col items-center justify-center gap-8 overflow-y-auto px-4 pb-28">
-                        <h1 className="text-center font-serif text-3xl text-balance sm:text-4xl">
-                            What should we build in {name}?
-                        </h1>
-                        {composer}
-                        <div className="flex max-w-3xl flex-wrap justify-center gap-2">
-                            {suggestions.map(([label, prompt]) => (
-                                <Button
-                                    key={label}
-                                    size="sm"
-                                    variant="outline"
-                                    className="rounded-full bg-transparent font-normal shadow-none"
-                                    onClick={() => setText(prompt)}
-                                >
-                                    {label}
-                                </Button>
-                            ))}
-                        </div>
-                    </div>
                 ) : (
-                    <>
-                        <div
-                            ref={scroller}
-                            className="min-h-0 flex-1 overflow-y-auto px-4"
-                            onScroll={({ currentTarget: box }) => {
-                                follow.current =
-                                    box.scrollHeight -
-                                        box.scrollTop -
-                                        box.clientHeight <
-                                    80;
-                                setAway(!follow.current);
-                            }}
+                    <div className="flex w-10 shrink-0 flex-col items-center gap-1 border-r py-1">
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label="Show the chats"
+                            title="Show the chats"
+                            onClick={() => setSidebar(true)}
                         >
-                            <div className="mx-auto max-w-3xl space-y-4 pb-10">
-                                {rows.map((items, index) => (
-                                    <div key={items[0].id}>
-                                        {row(items, index === lastRow)}
-                                    </div>
-                                ))}
-                                {chat.running && !waiting && (
-                                    <p
-                                        role="status"
-                                        className="flex animate-pulse items-center gap-2 text-sm text-muted-foreground"
+                            <PanelLeftOpen />
+                        </Button>
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-8"
+                            aria-label="New chat"
+                            title="New chat"
+                            onClick={() => open(crypto.randomUUID())}
+                        >
+                            <Plus />
+                        </Button>
+                    </div>
+                )}
+
+                <main className="flex min-w-0 flex-1 flex-col">
+                    {rows.length === 0 ? (
+                        <div className="flex flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 pb-28">
+                            <div className="flex flex-col items-center gap-4 text-center">
+                                <AppLogoIcon className="size-10" />
+                                <h1 className="text-xl font-semibold tracking-tight">
+                                    What should we work on in {name}?
+                                </h1>
+                            </div>
+                            {composer}
+                            <div className="flex max-w-3xl flex-wrap justify-center gap-2">
+                                {suggestions.map(([label, prompt]) => (
+                                    <Button
+                                        key={label}
+                                        size="sm"
+                                        variant="outline"
+                                        className="font-normal"
+                                        onClick={() => setText(prompt)}
                                     >
-                                        <span className="size-2 rounded-full bg-primary" />
-                                        Working
-                                    </p>
-                                )}
+                                        {label}
+                                    </Button>
+                                ))}
                             </div>
                         </div>
-                        <div className="relative px-4 pb-4">
-                            {away && (
-                                <Button
-                                    size="icon"
-                                    variant="outline"
-                                    className="absolute -top-12 left-1/2 size-9 -translate-x-1/2 rounded-full bg-card"
-                                    aria-label="Go to the latest message"
-                                    onClick={toBottom}
-                                >
-                                    <ArrowDown />
-                                </Button>
-                            )}
-                            {composer}
-                        </div>
-                    </>
+                    ) : (
+                        <>
+                            <div
+                                ref={scroller}
+                                className="min-h-0 flex-1 overflow-y-auto px-4"
+                                onScroll={({ currentTarget: box }) => {
+                                    follow.current =
+                                        box.scrollHeight -
+                                            box.scrollTop -
+                                            box.clientHeight <
+                                        80;
+                                    setAway(!follow.current);
+                                }}
+                            >
+                                <div className="mx-auto max-w-3xl space-y-4 pb-10">
+                                    {rows.map((items, index) => (
+                                        <div key={items[0].id}>
+                                            {row(items, index === lastRow)}
+                                        </div>
+                                    ))}
+                                    {chat.running && !waiting && (
+                                        <p
+                                            role="status"
+                                            className="flex animate-pulse items-center gap-2 text-sm text-muted-foreground"
+                                        >
+                                            <AppLogoIcon className="size-4" />
+                                            Working
+                                        </p>
+                                    )}
+                                </div>
+                            </div>
+                            <div className="relative px-4 pb-4">
+                                {away && (
+                                    <Button
+                                        size="icon"
+                                        variant="outline"
+                                        className="absolute -top-12 left-1/2 size-8 -translate-x-1/2"
+                                        aria-label="Go to the latest message"
+                                        onClick={toBottom}
+                                    >
+                                        <ArrowDown />
+                                    </Button>
+                                )}
+                                {composer}
+                            </div>
+                        </>
+                    )}
+                </main>
+
+                {details && (
+                    <aside className="absolute inset-y-0 right-0 z-10 w-72 shrink-0 overflow-y-auto border-l bg-background p-3 xl:static">
+                        <UsagePanel
+                            usage={chat.usage}
+                            model={
+                                chat.answering
+                                    ? modelName(chat.models, chat.answering)
+                                    : ''
+                            }
+                        />
+                    </aside>
                 )}
             </div>
         </div>

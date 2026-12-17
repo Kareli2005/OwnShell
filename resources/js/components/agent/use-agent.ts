@@ -1,15 +1,29 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { Answer, Item, Mode } from '@/components/agent/types';
+import type {
+    Answer,
+    Item,
+    Mode,
+    Model,
+    Usage,
+} from '@/components/agent/types';
 import { api } from '@/lib/api';
 import { token as tokenRoute } from '@/routes/agent';
 
-type State = { running: boolean; mode: Mode; model: string };
+type State = {
+    running: boolean;
+    mode: Mode;
+    model: string;
+    effort: string;
+    answering: string | null;
+    models: Model[];
+};
 
 type Message = {
     event: string;
     payload: State & {
         chatId: string;
-        type?: 'item' | 'delta' | 'state';
+        type?: 'item' | 'delta' | 'state' | 'usage';
+        usage?: Usage;
         item?: Item;
         items?: Item[];
         id?: string;
@@ -19,7 +33,14 @@ type Message = {
 };
 
 const RETRY_DELAY = 2000;
-const INITIAL: State = { running: false, mode: 'default', model: '' };
+const INITIAL: State = {
+    running: false,
+    mode: 'default',
+    model: '',
+    effort: '',
+    answering: null,
+    models: [],
+};
 
 const upsert = (items: Item[], item: Item) =>
     items.some(({ id }) => id === item.id)
@@ -31,10 +52,15 @@ export function useAgent(project: [number, string], chatId: string) {
     const [environment, name] = project;
     const [items, setItems] = useState<Item[]>([]);
     const [state, setState] = useState<State>(INITIAL);
+    const [usage, setUsage] = useState<Usage | null>(null);
     const [ready, setReady] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const socket = useRef<WebSocket>(null);
-    const wanted = useRef({ mode: INITIAL.mode, model: INITIAL.model });
+    const wanted = useRef({
+        mode: INITIAL.mode,
+        model: INITIAL.model,
+        effort: INITIAL.effort,
+    });
 
     const send = useCallback(
         (event: string, payload: object = {}) => {
@@ -86,18 +112,39 @@ export function useAgent(project: [number, string], chatId: string) {
                     return;
                 }
 
-                const { running, mode, model } = payload;
+                const { running, mode, model, effort, answering, models } =
+                    payload;
+                const next = {
+                    running,
+                    mode,
+                    model,
+                    effort: effort ?? '',
+                    answering: answering ?? null,
+                    models: models ?? [],
+                };
 
                 if (event === 'agent:snapshot') {
                     setItems(payload.items!);
-                    setState({ running, mode, model });
+                    setState(next);
+                    setUsage(payload.usage ?? null);
                     setError(null);
                     setReady(true);
 
                     // A new process starts with the defaults, so hand it the choices made before.
                     if (payload.items!.length === 0) {
-                        send('agent:mode', { mode: wanted.current.mode });
-                        send('agent:model', { model: wanted.current.model });
+                        const choices = wanted.current;
+
+                        if (choices.mode !== mode) {
+                            send('agent:mode', { mode: choices.mode });
+                        }
+
+                        if (choices.model !== model) {
+                            send('agent:model', { model: choices.model });
+                        }
+
+                        if (choices.effort !== effort) {
+                            send('agent:effort', { effort: choices.effort });
+                        }
                     }
                 } else if (event === 'agent:error') {
                     setError(payload.message ?? 'The agent failed.');
@@ -111,8 +158,10 @@ export function useAgent(project: [number, string], chatId: string) {
                                 : item,
                         ),
                     );
+                } else if (payload.type === 'usage') {
+                    setUsage(payload.usage!);
                 } else {
-                    setState({ running, mode, model });
+                    setState(next);
                 }
             };
 
@@ -130,7 +179,12 @@ export function useAgent(project: [number, string], chatId: string) {
         setItems([]);
         setReady(false);
         setError(null);
-        setState((current) => ({ ...current, running: false }));
+        setState((current) => ({
+            ...current,
+            running: false,
+            answering: null,
+        }));
+        setUsage((current) => current && { ...current, context: null });
         void connect();
 
         return () => {
@@ -143,6 +197,7 @@ export function useAgent(project: [number, string], chatId: string) {
     return {
         items,
         ...state,
+        usage,
         ready,
         error,
         submit: (text: string) => send('agent:send', { text }),
@@ -154,6 +209,10 @@ export function useAgent(project: [number, string], chatId: string) {
         setModel: (model: string) => {
             wanted.current.model = model;
             send('agent:model', { model });
+        },
+        setEffort: (effort: string) => {
+            wanted.current.effort = effort;
+            send('agent:effort', { effort });
         },
         answer: (requestId: string, answer: Answer) =>
             send('agent:answer', { requestId, ...answer }),

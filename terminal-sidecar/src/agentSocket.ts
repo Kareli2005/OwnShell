@@ -37,6 +37,8 @@ export function handleAgent(socket: WebSocket, claims: TokenClaims, manager: Age
                 chat.setMode(payload.mode as Mode).catch(report);
             } else if (event === 'agent:model') {
                 chat.setModel(String(payload.model)).catch(report);
+            } else if (event === 'agent:effort') {
+                chat.setEffort(String(payload.effort)).catch(report);
             } else if (event === 'agent:answer') {
                 chat.answer(String(payload.requestId), {
                     allow: payload.allow === true,

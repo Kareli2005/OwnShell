@@ -19,7 +19,7 @@ type Props = {
 };
 
 const card =
-    'space-y-4 rounded-2xl border border-primary/50 bg-card p-4 text-sm shadow-sm';
+    'space-y-4 rounded-xl border border-primary/40 bg-card p-4 text-sm shadow-sm';
 
 /** Lets the agent's own questions be answered. */
 function Questions({ item, onAnswer }: Omit<Props, 'root'>) {
@@ -110,7 +110,7 @@ export default function PermissionCard({ item, root, onAnswer }: Props) {
     return (
         <div className={card}>
             <p className="flex items-center gap-2 text-base font-medium">
-                {!plan && <Icon className="size-4 shrink-0 text-primary" />}
+                {!plan && <Icon className="size-4 shrink-0" />}
                 {plan ? 'Start working on this plan?' : ask}
             </p>
             {plan ? (
