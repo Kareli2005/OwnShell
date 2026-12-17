@@ -14,6 +14,8 @@ import { bulk, index } from '@/routes/environments';
 
 const POLL_INTERVAL = 4000;
 
+const isUptime = (detail: string) => detail.startsWith('Up ');
+
 export default function Environments({
     environments,
 }: {
@@ -95,13 +97,19 @@ export default function Environments({
             cell: ({ state, detail }) => (
                 <div className="space-y-1">
                     <StatusBadge state={state} />
-                    {detail && (
+                    {detail && !isUptime(detail) && (
                         <p className="max-w-xs text-xs break-words text-muted-foreground">
                             {detail}
                         </p>
                     )}
                 </div>
             ),
+        },
+        {
+            key: 'uptime',
+            header: 'Uptime',
+            cell: ({ detail }) => (isUptime(detail) ? detail.slice(3) : '—'),
+            className: 'whitespace-nowrap text-muted-foreground',
         },
         {
             key: 'folder',

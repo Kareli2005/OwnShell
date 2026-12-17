@@ -89,6 +89,7 @@ export default function Dashboard({ system, projects }: Props) {
                                     label: 'Free',
                                     value: disk.free,
                                     color: 'var(--border)',
+                                    empty: true,
                                 },
                             ]}
                             format={formatBytes}

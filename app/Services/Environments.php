@@ -4,6 +4,7 @@ namespace App\Services;
 
 use App\Exceptions\AgentException;
 use App\Models\Environment;
+use Carbon\CarbonInterval;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Str;
 
@@ -26,15 +27,30 @@ class Environments
             $reachable = str_contains($error, 'docker') || str_contains($error, 'Docker');
         }
 
-        return $environments->map(function (Environment $environment) use ($containers, $error, $reachable) {
+        $serverUptime = $reachable && $environments->contains(fn (Environment $environment) => ! $environment->isDocker())
+            ? $this->serverUptime()
+            : '';
+
+        return $environments->map(function (Environment $environment) use ($containers, $error, $reachable, $serverUptime) {
             $status = match (true) {
-                ! $environment->isDocker() && $reachable => ['state' => 'running', 'detail' => ''],
+                ! $environment->isDocker() && $reachable => ['state' => 'running', 'detail' => $serverUptime],
                 $error !== null => ['state' => 'unreachable', 'detail' => $error],
                 default => $containers[$environment->container] ?? ['state' => 'missing', 'detail' => 'The container does not exist. Start it to create it again.'],
             };
 
             return [...$environment->only('id', 'name', 'type', 'image', 'folder'), ...$status];
         });
+    }
+
+    private function serverUptime(): string
+    {
+        try {
+            $seconds = (int) ($this->agent->call('system.stats')['uptime'] ?? 0);
+        } catch (AgentException) {
+            return '';
+        }
+
+        return $seconds > 0 ? 'Up '.CarbonInterval::seconds($seconds)->cascade()->forHumans(['parts' => 1]) : '';
     }
 
     public function state(Environment $environment): string
