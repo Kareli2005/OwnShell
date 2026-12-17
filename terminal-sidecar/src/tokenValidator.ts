@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export type TokenClaims = { aud: 'terminal' | 'rpc'; sub: number; cwd: string; container?: string | null; exp: number };
+export type TokenClaims = { aud: 'terminal' | 'agent' | 'rpc'; sub: number; cwd: string; container?: string | null; exp: number };
 
 /** Return the claims of a valid, unexpired token that Laravel signed for this use. */
 export function validateToken(token: string, secret: string, aud: TokenClaims['aud']): TokenClaims | null {

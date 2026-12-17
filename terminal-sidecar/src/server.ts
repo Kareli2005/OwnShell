@@ -1,5 +1,7 @@
 import { createServer as createHttpServer, type Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
+import { AgentManager } from './agent.ts';
+import { handleAgent } from './agentSocket.ts';
 import { PtyManager, type Listener } from './ptyManager.ts';
 import { createRpc } from './rpc.ts';
 import { validateToken, type TokenClaims } from './tokenValidator.ts';
@@ -10,20 +12,27 @@ type Options = {
     secret: string;
     origin: string;
     manager: PtyManager;
+    agents?: AgentManager;
 };
 
 /** Serves shells to the app's own origin and answers signed requests from Laravel. */
-export function createServer({ host, port, secret, origin, manager }: Options): Server {
-    const server = createHttpServer(createRpc(secret, (cwd, container) => manager.closeIn(cwd, container)));
+export function createServer({ host, port, secret, origin, manager, agents = new AgentManager() }: Options): Server {
+    const close = (cwd: string, container: string | null) => {
+        manager.closeIn(cwd, container);
+        agents.closeIn(cwd, container);
+    };
+    const server = createHttpServer(createRpc(secret, close, agents));
     const sockets = new WebSocketServer({
         server,
-        maxPayload: 64 * 1024,
+        maxPayload: 1024 * 1024,
         verifyClient: ({ req }: { req: { url?: string; headers: { origin?: string } } }) =>
             req.headers.origin === origin && claimsFrom(req.url, secret) !== null,
     });
 
     sockets.on('connection', (socket, request) => {
-        handle(socket, claimsFrom(request.url, secret)!, manager);
+        const claims = claimsFrom(request.url, secret)!;
+
+        claims.aud === 'agent' ? handleAgent(socket, claims, agents) : handle(socket, claims, manager);
     });
 
     server.listen(port, host);
@@ -34,7 +43,7 @@ export function createServer({ host, port, secret, origin, manager }: Options): 
 function claimsFrom(url: string | undefined, secret: string): TokenClaims | null {
     const token = new URL(url ?? '/', 'http://localhost').searchParams.get('token');
 
-    return token ? validateToken(token, secret, 'terminal') : null;
+    return token ? (validateToken(token, secret, 'terminal') ?? validateToken(token, secret, 'agent')) : null;
 }
 
 function handle(socket: WebSocket, claims: TokenClaims, manager: PtyManager): void {

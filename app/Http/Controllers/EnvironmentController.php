@@ -19,6 +19,8 @@ class EnvironmentController extends Controller
 {
     private const FOLDER = ['string', 'max:4096', 'starts_with:/'];
 
+    private const AGENT = ['nullable', 'in:none,claude'];
+
     public function __construct(private Environments $environments, private Projects $projects) {}
 
     public function index(): Response
@@ -46,9 +48,10 @@ class EnvironmentController extends Controller
             'name' => ['required', 'string', 'max:50', Rule::unique(Environment::class)],
             'image' => ['required', 'string', 'max:255', 'regex:/^[a-z0-9][A-Za-z0-9._\/:@-]*$/'],
             'folder' => ['nullable', ...self::FOLDER],
+            'agent' => self::AGENT,
         ]);
 
-        return $this->attempt('folder', 'Creating the environment.', fn () => $this->environments->create($data['name'], $data['image'], $data['folder'] ?? null));
+        return $this->attempt('folder', 'Creating the environment.', fn () => $this->environments->create($data['name'], $data['image'], $data['folder'] ?? null, $this->agent($data)));
     }
 
     private function storeServer(Request $request): RedirectResponse
@@ -58,9 +61,10 @@ class EnvironmentController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:50', Rule::unique(Environment::class)],
             'folder' => ['required', ...self::FOLDER],
+            'agent' => self::AGENT,
         ]);
 
-        return $this->attempt('folder', 'This server was added.', fn () => $this->environments->createServer($data['name'], $data['folder']));
+        return $this->attempt('folder', 'This server was added.', fn () => $this->environments->createServer($data['name'], $data['folder'], $this->agent($data)));
     }
 
     public function update(Request $request, Environment $environment): RedirectResponse
@@ -68,9 +72,11 @@ class EnvironmentController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:50', Rule::unique(Environment::class)->ignore($environment)],
             'folder' => ['required', ...self::FOLDER],
+            'agent' => self::AGENT,
         ]);
+        $agent = array_key_exists('agent', $data) ? $this->agent($data) : $environment->agent;
 
-        return $this->attempt('folder', 'Environment saved.', fn () => $this->environments->update($environment, $data['name'], $data['folder']));
+        return $this->attempt('folder', 'Environment saved.', fn () => $this->environments->update($environment, $data['name'], $data['folder'], $agent));
     }
 
     public function bulk(Request $request): RedirectResponse
@@ -97,6 +103,12 @@ class EnvironmentController extends Controller
         $features->confirmDeletion($request, $environment->name);
 
         return $this->attempt('delete', 'Environment deleted.', fn () => $this->environments->delete($environment));
+    }
+
+    /** @param  array<string, mixed>  $data */
+    private function agent(array $data): ?string
+    {
+        return ($data['agent'] ?? null) === 'claude' ? 'claude' : null;
     }
 
     private function attempt(string $field, string $message, Closure $action): RedirectResponse

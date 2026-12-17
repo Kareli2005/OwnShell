@@ -38,7 +38,7 @@ class Environments
                 default => $containers[$environment->container] ?? ['state' => 'missing', 'detail' => 'The container does not exist. Start it to create it again.'],
             };
 
-            return [...$environment->only('id', 'name', 'type', 'image', 'folder'), ...$status];
+            return [...$environment->only('id', 'name', 'type', 'image', 'folder', 'agent'), ...$status];
         });
     }
 
@@ -58,12 +58,13 @@ class Environments
         return $this->all()->firstWhere('id', $environment->id)['state'];
     }
 
-    public function create(string $name, string $image, ?string $folder): Environment
+    public function create(string $name, string $image, ?string $folder, ?string $agent = null): Environment
     {
         $environment = new Environment([
             'name' => $name,
             'type' => 'docker',
             'image' => $image,
+            'agent' => $agent,
             'container' => 'ownshell-env-'.Str::lower(Str::random(10)),
         ]);
 
@@ -79,19 +80,20 @@ class Environments
     }
 
     /** Bring back the environment for this server. */
-    public function createServer(string $name, string $folder): Environment
+    public function createServer(string $name, string $folder, ?string $agent = null): Environment
     {
         return Environment::query()->create([
             'name' => $name,
             'type' => 'server',
+            'agent' => $agent,
             'folder' => $this->agent->call('folders.prepare', ['folder' => $folder]),
         ]);
     }
 
     /** Rename an environment or move it to another folder, which replaces its container. */
-    public function update(Environment $environment, string $name, string $folder): void
+    public function update(Environment $environment, string $name, string $folder, ?string $agent): void
     {
-        $environment->fill(['name' => $name, 'folder' => $this->agent->call('folders.prepare', ['folder' => $folder])]);
+        $environment->fill(['name' => $name, 'agent' => $agent, 'folder' => $this->agent->call('folders.prepare', ['folder' => $folder])]);
 
         if ($environment->isDocker() && $environment->isDirty('folder')) {
             $this->replaceContainer($environment);

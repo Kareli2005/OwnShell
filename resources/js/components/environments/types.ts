@@ -4,6 +4,7 @@ export type Environment = {
     type: 'server' | 'docker';
     image: string | null;
     folder: string;
+    agent: string | null;
     state: string;
     detail: string;
     projects: string[];

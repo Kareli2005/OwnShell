@@ -1,3 +1,4 @@
+import { AgentManager } from './agent.ts';
 import { PtyManager } from './ptyManager.ts';
 import { createServer } from './server.ts';
 
@@ -13,15 +14,18 @@ if (secret.length < 32 || !env.APP_URL) {
 }
 
 const manager = new PtyManager(env.TERMINAL_SHELL);
+const agents = new AgentManager();
 createServer({
     host: env.TERMINAL_SIDECAR_HOST ?? '127.0.0.1',
     port: Number(env.TERMINAL_SIDECAR_PORT ?? 3001),
     secret,
     origin: new URL(env.APP_URL).origin,
     manager,
+    agents,
 });
 
 process.on('SIGTERM', () => {
     manager.closeAll();
+    agents.closeAll();
     process.exit(0);
 });

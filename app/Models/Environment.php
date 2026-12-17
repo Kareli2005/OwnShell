@@ -12,8 +12,9 @@ use Illuminate\Database\Eloquent\Model;
  * @property string|null $image
  * @property string|null $container
  * @property string $folder
+ * @property string|null $agent
  */
-#[Fillable(['name', 'type', 'image', 'container', 'folder'])]
+#[Fillable(['name', 'type', 'image', 'container', 'folder', 'agent'])]
 class Environment extends Model
 {
     public function isDocker(): bool

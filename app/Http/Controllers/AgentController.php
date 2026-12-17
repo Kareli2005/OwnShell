@@ -1,0 +1,67 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\AgentException;
+use App\Models\Environment;
+use App\Services\CodingAgent;
+use App\Services\Environments;
+use App\Services\Projects;
+use App\Services\TerminalTokenService;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class AgentController extends Controller
+{
+    public function __construct(private Projects $projects, private CodingAgent $agent) {}
+
+    public function show(Environment $environment, string $project): Response
+    {
+        $this->check($environment, $project);
+
+        return Inertia::render('agent', [
+            'projectName' => $project,
+            'environment' => $environment->only('id', 'name'),
+            'path' => $environment->path($project),
+        ]);
+    }
+
+    public function sessions(Environment $environment, string $project): JsonResponse
+    {
+        $this->check($environment, $project);
+
+        try {
+            return response()->json(['result' => $this->agent->sessions($environment, $project)]);
+        } catch (AgentException $exception) {
+            return response()->json(['message' => $exception->getMessage()], 422);
+        }
+    }
+
+    public function token(Request $request, Environment $environment, string $project, Environments $environments, TerminalTokenService $tokens): JsonResponse
+    {
+        $this->check($environment, $project);
+
+        try {
+            abort_unless($environments->state($environment) === 'running', 409, 'This environment is not running. Start it on the Environments page.');
+        } catch (AgentException $exception) {
+            abort(503, $exception->getMessage());
+        }
+
+        return response()->json([
+            'result' => $tokens->agent((int) $request->user()->id, $environment->path($project), $environment->container),
+        ]);
+    }
+
+    private function check(Environment $environment, string $project): void
+    {
+        abort_if($environment->agent === null, 404);
+
+        try {
+            abort_unless($this->projects->exists($environment, $project), 404);
+        } catch (AgentException $exception) {
+            abort(503, $exception->getMessage());
+        }
+    }
+}

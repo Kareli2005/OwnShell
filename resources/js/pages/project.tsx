@@ -1,9 +1,9 @@
 import { Link, setLayoutProps } from '@inertiajs/react';
-import { ArrowLeft, Code } from 'lucide-react';
+import { ArrowLeft, Code, Sparkles } from 'lucide-react';
 import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
 import BasePage from '@/layouts/page/base-page';
-import { ide, settings } from '@/routes';
+import { agent, ide, settings } from '@/routes';
 import { index, show } from '@/routes/projects';
 
 type Props = {
@@ -11,6 +11,7 @@ type Props = {
     environment: { id: number; name: string };
     path: string;
     terminalEnabled: boolean;
+    agentReady: boolean;
 };
 
 export default function Project({
@@ -18,6 +19,7 @@ export default function Project({
     environment,
     path,
     terminalEnabled,
+    agentReady,
 }: Props) {
     setLayoutProps({
         breadcrumbs: [
@@ -38,6 +40,18 @@ export default function Project({
                             Back
                         </Link>
                     </Button>
+                    {agentReady && (
+                        <Button size="sm" asChild>
+                            <a
+                                href={agent([environment.id, name]).url}
+                                target="_blank"
+                                rel="noopener"
+                            >
+                                <Sparkles />
+                                Agent mode
+                            </a>
+                        </Button>
+                    )}
                     <Button size="sm" asChild>
                         <a
                             href={ide([environment.id, name]).url}

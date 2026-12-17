@@ -4,6 +4,13 @@ import Field from '@/components/field';
 import FolderPicker from '@/components/folder-picker';
 import FormDialog from '@/components/form-dialog';
 import { Input } from '@/components/ui/input';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
 import { store, update } from '@/routes/environments';
 
 const images = [
@@ -102,6 +109,22 @@ export default function EnvironmentDialog({
                             }
                             required={Boolean(environment) || server}
                         />
+                    </Field>
+                    <Field id="agent" label="Agent" error={errors.agent}>
+                        <Select
+                            name="agent"
+                            defaultValue={environment?.agent ?? 'none'}
+                        >
+                            <SelectTrigger id="agent" className="w-full">
+                                <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                                <SelectItem value="none">None</SelectItem>
+                                <SelectItem value="claude">
+                                    Claude Code
+                                </SelectItem>
+                            </SelectContent>
+                        </Select>
                     </Field>
                 </>
             )}

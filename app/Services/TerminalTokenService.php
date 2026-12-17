@@ -12,6 +12,12 @@ class TerminalTokenService
         return $this->sign(['aud' => 'terminal', 'sub' => $userId, 'cwd' => $cwd, 'container' => $container]);
     }
 
+    /** Create a token that talks to the coding agent in one folder. */
+    public function agent(int $userId, string $cwd, ?string $container): string
+    {
+        return $this->sign(['aud' => 'agent', 'sub' => $userId, 'cwd' => $cwd, 'container' => $container]);
+    }
+
     /** Create a token for a request to the service on the server. */
     public function request(): string
     {

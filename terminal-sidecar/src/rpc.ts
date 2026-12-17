@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
+import type { AgentManager } from './agent.ts';
 import { Containers } from './containers.ts';
 import { ProjectFiles } from './files.ts';
 import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, purgeable, removeIfEmpty, renameProject } from './folders.ts';
@@ -13,13 +14,15 @@ type CloseShells = (cwd: string, container: string | null) => void;
 const BODY_LIMIT = 16 * 1024 * 1024;
 
 /** Answers signed requests from Laravel about containers and folders. */
-export function createRpc(secret: string, closeShells: CloseShells, containers = new Containers(), stats = new SystemStats()) {
+export function createRpc(secret: string, closeShells: CloseShells, agents: AgentManager, containers = new Containers(), stats = new SystemStats()) {
     const closeProject = ({ folder, name, container }: Params) =>
         closeShells(join(container ? '/projects' : String(folder), String(name)), container ? String(container) : null);
 
     const files = ({ folder, project }: Params) => new ProjectFiles(String(folder), String(project));
 
     const methods: Record<string, (params: Params) => unknown> = {
+        'agent.status': ({ container }) => agents.runtime.status(container ? String(container) : null),
+        'agent.sessions': ({ cwd, container }) => agents.history(String(cwd), container ? String(container) : null),
         'system.stats': () => stats.current(),
         'projects.usage': ({ folders }) => stats.usage((folders as unknown[]).map(String)),
         'files.list': (params) => files(params).list(String(params.path ?? '')),

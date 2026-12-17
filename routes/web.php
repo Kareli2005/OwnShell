@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\AgentController;
 use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnvironmentController;
 use App\Http\Controllers\FileController;
@@ -48,6 +49,11 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::patch('file', 'rename')->name('rename');
         Route::delete('file', 'destroy')->name('destroy');
     });
+    Route::get('agent/{environment}/{project}', [AgentController::class, 'show'])->name('agent');
+    Route::get('api/agent/{environment}/{project}/sessions', [AgentController::class, 'sessions'])->name('agent.sessions');
+    Route::post('api/agent/{environment}/{project}/token', [AgentController::class, 'token'])
+        ->middleware('throttle:60,1')
+        ->name('agent.token');
     Route::post('api/terminal/token', [TerminalTokenController::class, 'store'])
         ->middleware('throttle:30,1')
         ->name('terminal.token');

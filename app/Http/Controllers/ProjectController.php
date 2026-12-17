@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\AgentException;
 use App\Models\Environment;
+use App\Services\CodingAgent;
 use App\Services\Features;
 use App\Services\Projects;
 use Illuminate\Http\RedirectResponse;
@@ -22,7 +23,7 @@ class ProjectController extends Controller
         return Inertia::render('projects', ['environments' => $this->projects->grouped()]);
     }
 
-    public function show(Environment $environment, string $project, Features $features): Response
+    public function show(Environment $environment, string $project, Features $features, CodingAgent $agent): Response
     {
         try {
             abort_unless($this->projects->exists($environment, $project), 404);
@@ -35,6 +36,7 @@ class ProjectController extends Controller
             'environment' => $environment->only('id', 'name'),
             'path' => $environment->path($project),
             'terminalEnabled' => $features->enabled('terminal'),
+            'agentReady' => $agent->ready($environment),
         ]);
     }
 
