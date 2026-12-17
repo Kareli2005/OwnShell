@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import Switch from '@/components/settings/switch';
+import Switch from '@/components/switch';
 import { features as update } from '@/routes/settings';
 
 export type Feature = {

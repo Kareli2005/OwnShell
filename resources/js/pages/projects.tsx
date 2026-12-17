@@ -1,16 +1,11 @@
-import { Form, Head, Link } from '@inertiajs/react';
-import { Folder, FolderGit2 } from 'lucide-react';
-import InputError from '@/components/input-error';
+import { Link } from '@inertiajs/react';
+import NewProjectForm from '@/components/projects/new-project-form';
+import ProjectCard from '@/components/projects/project-card';
+import type { Project } from '@/components/projects/project-card';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { index, store } from '@/routes/projects';
+import BasePage from '@/layouts/page/base-page';
 import { settings } from '@/routes';
-
-type Project = {
-    name: string;
-    isRepository: boolean;
-    modifiedAt: number;
-};
+import { index } from '@/routes/projects';
 
 type Props = {
     projects: Project[];
@@ -20,33 +15,19 @@ type Props = {
 
 export default function Projects({ projects, folder, error }: Props) {
     return (
-        <>
-            <Head title="Projects" />
-            <div className="flex h-full flex-1 flex-col gap-4 p-4">
-                <div className="flex flex-wrap items-center gap-3">
-                    <p className="font-mono text-sm break-all">{folder}</p>
-                    <Button variant="outline" size="sm" asChild>
-                        <Link href={`${settings().url}#projects`}>
-                            Change folder
-                        </Link>
-                    </Button>
-                </div>
-
-                <Form {...store.form()} resetOnSuccess className="max-w-md">
-                    {({ processing, errors }) => (
-                        <>
-                            <div className="flex gap-2">
-                                <Input
-                                    name="name"
-                                    placeholder="New project name"
-                                    required
-                                />
-                                <Button disabled={processing}>Create</Button>
-                            </div>
-                            <InputError message={errors.name} />
-                        </>
-                    )}
-                </Form>
+        <BasePage
+            title="Projects"
+            description={folder}
+            actions={
+                <Button variant="outline" size="sm" asChild>
+                    <Link href={`${settings().url}#projects`}>
+                        Change folder
+                    </Link>
+                </Button>
+            }
+        >
+            <div className="flex flex-col gap-4">
+                <NewProjectForm />
 
                 {error && <p className="text-sm text-destructive">{error}</p>}
 
@@ -57,39 +38,15 @@ export default function Projects({ projects, folder, error }: Props) {
                 )}
 
                 <ul className="grid gap-4 md:grid-cols-3">
-                    {projects.map((project) => {
-                        const Icon = project.isRepository ? FolderGit2 : Folder;
-
-                        return (
-                            <li
-                                key={project.name}
-                                className="flex items-center gap-3 rounded-xl border border-sidebar-border/70 p-4 dark:border-sidebar-border"
-                            >
-                                <Icon className="size-5 shrink-0" />
-                                <div className="min-w-0">
-                                    <p className="truncate font-medium">
-                                        {project.name}
-                                    </p>
-                                    <p className="text-sm text-muted-foreground">
-                                        {new Date(
-                                            project.modifiedAt * 1000,
-                                        ).toLocaleDateString()}
-                                    </p>
-                                </div>
-                            </li>
-                        );
-                    })}
+                    {projects.map((project) => (
+                        <ProjectCard key={project.name} project={project} />
+                    ))}
                 </ul>
             </div>
-        </>
+        </BasePage>
     );
 }
 
 Projects.layout = {
-    breadcrumbs: [
-        {
-            title: 'Projects',
-            href: index(),
-        },
-    ],
+    breadcrumbs: [{ title: 'Projects', href: index() }],
 };

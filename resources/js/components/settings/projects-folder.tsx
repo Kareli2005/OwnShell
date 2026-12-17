@@ -1,9 +1,9 @@
 import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import InputError from '@/components/input-error';
+import SegmentedControl from '@/components/segmented-control';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { cn } from '@/lib/utils';
 import { folder as update } from '@/routes/settings';
 
 export type FolderProps = {
@@ -28,24 +28,14 @@ export default function ProjectsFolder({
                 <>
                     <input type="hidden" name="mode" value={mode} />
 
-                    <div className="inline-flex gap-1 rounded-lg bg-muted p-1">
-                        {['default', 'custom'].map((option) => (
-                            <button
-                                key={option}
-                                type="button"
-                                aria-pressed={mode === option}
-                                onClick={() => setMode(option)}
-                                className={cn(
-                                    'cursor-pointer rounded-md px-4 py-1.5 text-sm capitalize transition-colors',
-                                    mode === option
-                                        ? 'bg-background font-medium shadow-xs'
-                                        : 'text-muted-foreground hover:text-foreground',
-                                )}
-                            >
-                                {option}
-                            </button>
-                        ))}
-                    </div>
+                    <SegmentedControl
+                        value={mode}
+                        onChange={setMode}
+                        options={[
+                            { value: 'default', label: 'Default' },
+                            { value: 'custom', label: 'Custom' },
+                        ]}
+                    />
 
                     {mode === 'custom' ? (
                         <Input

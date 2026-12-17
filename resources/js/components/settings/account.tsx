@@ -1,9 +1,8 @@
 import { Form } from '@inertiajs/react';
-import InputError from '@/components/input-error';
+import Field from '@/components/field';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { account as updateAccount, password } from '@/routes/settings';
 
 export type AccountProps = {
@@ -23,11 +22,9 @@ function PasswordField({
     error?: string;
 }) {
     return (
-        <div className="grid gap-2">
-            <Label htmlFor={id}>{label}</Label>
+        <Field id={id} label={label} error={error}>
             <PasswordInput id={id} name={name} required />
-            <InputError message={error} />
-        </div>
+        </Field>
     );
 }
 
@@ -42,26 +39,26 @@ export default function Account({ name, username }: AccountProps) {
             >
                 {({ processing, errors }) => (
                     <>
-                        <div className="grid gap-2">
-                            <Label htmlFor="name">Name</Label>
+                        <Field id="name" label="Name" error={errors.name}>
                             <Input
                                 id="name"
                                 name="name"
                                 defaultValue={name}
                                 required
                             />
-                            <InputError message={errors.name} />
-                        </div>
-                        <div className="grid gap-2">
-                            <Label htmlFor="username">Username</Label>
+                        </Field>
+                        <Field
+                            id="username"
+                            label="Username"
+                            error={errors.username}
+                        >
                             <Input
                                 id="username"
                                 name="username"
                                 defaultValue={username}
                                 required
                             />
-                            <InputError message={errors.username} />
-                        </div>
+                        </Field>
                         <PasswordField
                             id="account_password"
                             name="current_password"
