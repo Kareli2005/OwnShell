@@ -65,7 +65,7 @@ export default function LineChart({ times, series, format, max }: Props) {
             </div>
 
             <div
-                className="relative h-36"
+                className="relative mt-5 h-36"
                 onPointerMove={move}
                 onPointerLeave={() => setIndex(undefined)}
             >
@@ -110,7 +110,7 @@ export default function LineChart({ times, series, format, max }: Props) {
                         />
                     )}
                 </svg>
-                <span className="absolute top-0 right-0 text-xs text-muted-foreground">
+                <span className="absolute -top-5 right-0 text-xs text-muted-foreground">
                     {format(top)}
                 </span>
             </div>

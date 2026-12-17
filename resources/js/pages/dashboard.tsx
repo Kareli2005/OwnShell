@@ -67,7 +67,7 @@ export default function Dashboard({ system, projects }: Props) {
                         icon={Timer}
                         label="Uptime"
                         value={formatDuration(stats.uptime)}
-                        detail={`Load ${load.map((value) => value.toFixed(2)).join('  ')}`}
+                        detail={`Since ${new Date((times.at(-1) ?? 0) - stats.uptime * 1000).toLocaleDateString()}`}
                     />
                 </div>
 
@@ -88,7 +88,7 @@ export default function Dashboard({ system, projects }: Props) {
                                     key: 'free',
                                     label: 'Free',
                                     value: disk.free,
-                                    color: 'var(--muted)',
+                                    color: 'color-mix(in oklab, var(--muted-foreground) 30%, transparent)',
                                 },
                             ]}
                             format={formatBytes}
