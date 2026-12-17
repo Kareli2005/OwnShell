@@ -35,7 +35,7 @@ type Status = Settings & {
 };
 
 const certificates = {
-    self: 'Self-signed, for use behind Cloudflare',
+    self: 'Self-signed, for Cloudflare',
     letsencrypt: "Let's Encrypt, free and renewed by itself",
     custom: 'My own certificate',
 };

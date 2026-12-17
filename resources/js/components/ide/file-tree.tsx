@@ -163,7 +163,7 @@ function Row({
                     <Icon className="size-4 shrink-0 text-muted-foreground" />
                     <span className="truncate">{entry.name}</span>
                 </button>
-                <span className="hidden shrink-0 animate-in fade-in-0 group-focus-within:flex group-hover:flex">
+                <span className="hidden shrink-0 animate-in fade-in-0 group-focus-within:flex group-hover:flex pointer-coarse:flex">
                     {entry.directory && (
                         <NewButtons
                             project={tree.project}

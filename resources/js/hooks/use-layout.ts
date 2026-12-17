@@ -3,7 +3,7 @@ import { useMedia } from '@/hooks/use-media';
 export type Layout = 'phone' | 'tablet' | 'desktop';
 
 /**
- * Pick the layout of the agent page. A phone on its side is still a phone,
+ * Pick the layout of a full-screen page. A phone on its side is still a phone,
  * and a large iPad is still a tablet.
  */
 export function useLayout(): { layout: Layout; docked: boolean } {
