@@ -37,13 +37,13 @@ test('projects inside the root are listed without links', function () {
 test('the owner has to choose a folder first', function () {
     $this->actingAs(User::factory()->create())
         ->get(route('projects.index'))
-        ->assertRedirect(route('projects.folder.edit'));
+        ->assertRedirect(route('settings').'#projects');
 });
 
 test('the chosen folder is saved', function () {
     $this->actingAs(User::factory()->create())
-        ->put(route('projects.folder.update'), ['path' => $this->base.'/alpha'])
-        ->assertRedirect(route('projects.index'));
+        ->put(route('settings.folder'), ['path' => $this->base.'/alpha'])
+        ->assertSessionHasNoErrors();
 
     expect(app(ProjectsFolder::class)->selected())->toBe(realpath($this->base.'/alpha'));
 });
@@ -52,7 +52,7 @@ test('folders outside the allowed ones are refused', function (string $path) {
     config(['ownshell.browse_root' => null]);
 
     $this->actingAs(User::factory()->create())
-        ->put(route('projects.folder.update'), ['path' => str_replace('BASE', $this->base, $path)])
+        ->put(route('settings.folder'), ['path' => str_replace('BASE', $this->base, $path)])
         ->assertSessionHasErrors('path');
 })->with(['/etc', 'BASE/..', 'BASE/escape', 'BASE/missing']);
 

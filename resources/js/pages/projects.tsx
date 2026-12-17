@@ -4,7 +4,7 @@ import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { index, store } from '@/routes/projects';
-import { edit } from '@/routes/projects/folder';
+import { settings } from '@/routes';
 
 type Project = {
     name: string;
@@ -26,7 +26,7 @@ export default function Projects({ projects, folder, error }: Props) {
                 <div className="flex flex-wrap items-center gap-3">
                     <p className="font-mono text-sm break-all">{folder}</p>
                     <Button variant="outline" size="sm" asChild>
-                        <Link href={edit()}>Change folder</Link>
+                        <Link href={`${settings().url}#projects`}>Change folder</Link>
                     </Button>
                 </div>
 

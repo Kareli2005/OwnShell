@@ -7,17 +7,14 @@ use Illuminate\Support\Str;
 
 class OwnerAuthenticator
 {
-    /** Return the owner account when the credentials match the environment. */
+    public function __construct(private OwnerAccount $owner) {}
+
+    /** Return the owner account when the credentials match. */
     public function attempt(string $username, string $password): ?User
     {
-        $owner = Str::lower((string) config('ownshell.owner.username'));
-        $hash = (string) config('ownshell.owner.password_hash');
+        $owner = $this->owner->username();
 
-        if ($owner === '' || $hash === '') {
-            return null;
-        }
-
-        if (! hash_equals($owner, Str::lower($username)) || ! password_verify($password, $hash)) {
+        if ($owner === '' || ! hash_equals($owner, Str::lower($username)) || ! $this->owner->verify($password)) {
             return null;
         }
 

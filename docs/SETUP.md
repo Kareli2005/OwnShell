@@ -22,9 +22,17 @@ sudo docker compose up -d
 sudo docker compose restart nginx
 ```
 
+## Settings
+
+The projects folder, features, account and appearance are all on the Settings page. A username or password saved there replaces the one in `.env`. If you are locked out, this returns to `.env`:
+
+```bash
+sudo docker compose exec -u dev app php artisan ownshell:reset-account
+```
+
 ## Projects folder
 
-Open Projects and choose a folder. The default is `src/projects` inside OwnShell. After updating, run:
+Choose a folder in Settings. The default is `src/projects` inside OwnShell. After updating, run:
 
 ```bash
 sudo docker compose exec -u dev app php artisan migrate --force

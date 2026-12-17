@@ -17,7 +17,7 @@ class ProjectController extends Controller
     public function index(ProjectService $projects, ProjectsFolder $folder): Response|RedirectResponse
     {
         if ($folder->selected() === null) {
-            return to_route('projects.folder.edit');
+            return redirect(route('settings').'#projects');
         }
 
         try {
