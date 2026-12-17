@@ -4,6 +4,13 @@ use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 
+beforeEach(function () {
+    config([
+        'ownshell.owner.username' => 'admin',
+        'ownshell.owner.password_hash' => password_hash('password', PASSWORD_ARGON2ID),
+    ]);
+});
+
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
@@ -11,10 +18,8 @@ test('login screen can be rendered', function () {
 });
 
 test('users can authenticate using the login screen', function () {
-    $user = User::factory()->create();
-
     $response = $this->post(route('login.store'), [
-        'email' => $user->email,
+        'username' => 'admin',
         'password' => 'password',
     ]);
 
@@ -30,10 +35,10 @@ test('users with two factor enabled are redirected to two factor challenge', fun
         'confirmPassword' => true,
     ]);
 
-    $user = User::factory()->withTwoFactor()->create();
+    $user = User::factory()->withTwoFactor()->create(['username' => 'admin']);
 
     $response = $this->post(route('login'), [
-        'email' => $user->email,
+        'username' => 'admin',
         'password' => 'password',
     ]);
 
@@ -43,10 +48,8 @@ test('users with two factor enabled are redirected to two factor challenge', fun
 });
 
 test('users can not authenticate with invalid password', function () {
-    $user = User::factory()->create();
-
     $this->post(route('login.store'), [
-        'email' => $user->email,
+        'username' => 'admin',
         'password' => 'wrong-password',
     ]);
 
@@ -64,14 +67,27 @@ test('users can logout', function () {
 });
 
 test('users are rate limited', function () {
-    $user = User::factory()->create();
-
-    RateLimiter::increment(md5('login'.implode('|', [$user->email, '127.0.0.1'])), amount: 5);
+    RateLimiter::increment(md5('login'.implode('|', ['admin', '127.0.0.1'])), amount: 5);
 
     $response = $this->post(route('login.store'), [
-        'email' => $user->email,
+        'username' => 'admin',
         'password' => 'wrong-password',
     ]);
 
     $response->assertTooManyRequests();
+});
+
+test('other accounts in the database can not log in', function () {
+    $user = User::factory()->create();
+
+    $this->post(route('login.store'), [
+        'username' => $user->email,
+        'password' => 'password',
+    ]);
+
+    $this->assertGuest();
+});
+
+test('registration is not available', function () {
+    $this->get('/register')->assertNotFound();
 });

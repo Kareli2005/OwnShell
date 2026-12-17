@@ -20,10 +20,15 @@ test('two factor challenge can be rendered', function () {
         'confirmPassword' => true,
     ]);
 
-    $user = User::factory()->withTwoFactor()->create();
+    config([
+        'ownshell.owner.username' => 'admin',
+        'ownshell.owner.password_hash' => password_hash('password', PASSWORD_ARGON2ID),
+    ]);
+
+    User::factory()->withTwoFactor()->create(['username' => 'admin']);
 
     $this->post(route('login'), [
-        'email' => $user->email,
+        'username' => 'admin',
         'password' => 'password',
     ]);
 
