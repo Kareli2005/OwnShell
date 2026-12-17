@@ -9,6 +9,10 @@ return [
 
     'projects_root' => env('PROJECTS_ROOT'),
 
+    'terminal' => [
+        'signing_secret' => env('TERMINAL_SIGNING_SECRET'),
+    ],
+
     'allow_symlinks' => (bool) env('ALLOWED_SYMLINKS', false),
 
 ];
