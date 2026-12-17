@@ -8,7 +8,7 @@ beforeEach(function () {
     File::makeDirectory($this->base.'/demo', recursive: true);
 
     config([
-        'ownshell.projects_root' => $this->base,
+        'ownshell.default_projects_root' => $this->base,
         'ownshell.terminal.signing_secret' => str_repeat('s', 32),
     ]);
 });

@@ -1,6 +1,10 @@
-import { Head } from '@inertiajs/react';
+import { Form, Head, Link } from '@inertiajs/react';
 import { Folder, FolderGit2 } from 'lucide-react';
-import { index } from '@/routes/projects';
+import InputError from '@/components/input-error';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+import { index, store } from '@/routes/projects';
+import { edit } from '@/routes/projects/folder';
 
 type Project = {
     name: string;
@@ -10,19 +14,43 @@ type Project = {
 
 type Props = {
     projects: Project[];
+    folder: string;
     error: string | null;
 };
 
-export default function Projects({ projects, error }: Props) {
+export default function Projects({ projects, folder, error }: Props) {
     return (
         <>
             <Head title="Projects" />
             <div className="flex h-full flex-1 flex-col gap-4 p-4">
+                <div className="flex flex-wrap items-center gap-3">
+                    <p className="font-mono text-sm break-all">{folder}</p>
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={edit()}>Change folder</Link>
+                    </Button>
+                </div>
+
+                <Form {...store.form()} resetOnSuccess className="max-w-md">
+                    {({ processing, errors }) => (
+                        <>
+                            <div className="flex gap-2">
+                                <Input
+                                    name="name"
+                                    placeholder="New project name"
+                                    required
+                                />
+                                <Button disabled={processing}>Create</Button>
+                            </div>
+                            <InputError message={errors.name} />
+                        </>
+                    )}
+                </Form>
+
                 {error && <p className="text-sm text-destructive">{error}</p>}
 
                 {!error && projects.length === 0 && (
                     <p className="text-sm text-muted-foreground">
-                        No folders in the projects root yet.
+                        No projects in this folder yet.
                     </p>
                 )}
 

@@ -6,6 +6,8 @@ use App\Exceptions\PathNotAllowed;
 
 class PathGuard
 {
+    public function __construct(private ProjectsFolder $folder) {}
+
     /** Resolve a path relative to the projects root, refusing anything outside it. */
     public function resolve(string $relative): string
     {
@@ -31,11 +33,10 @@ class PathGuard
 
     public function root(): string
     {
-        $configured = (string) config('ownshell.projects_root');
-        $root = $configured === '' ? false : realpath($configured);
+        $root = realpath($this->folder->current());
 
         if ($root === false || ! is_dir($root) || $root === '/') {
-            throw new PathNotAllowed('PROJECTS_ROOT is not set to a usable directory.');
+            throw new PathNotAllowed('The projects folder is not a usable directory.');
         }
 
         return $root;

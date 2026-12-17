@@ -2,6 +2,7 @@
 
 use App\Exceptions\PathNotAllowed;
 use App\Services\PathGuard;
+use App\Services\ProjectsFolder;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function () {
@@ -11,7 +12,7 @@ beforeEach(function () {
     symlink($this->base.'/root-other', $this->base.'/root/escape');
     symlink($this->base.'/root/app', $this->base.'/root/alias');
 
-    config(['ownshell.projects_root' => $this->base.'/root', 'ownshell.allow_symlinks' => false]);
+    config(['ownshell.default_projects_root' => $this->base.'/root', 'ownshell.allow_symlinks' => false]);
 });
 
 afterEach(fn () => File::deleteDirectory($this->base));
@@ -34,8 +35,9 @@ test('links inside the root are refused unless allowed', function () {
     expect(fn () => app(PathGuard::class)->resolve('escape'))->toThrow(PathNotAllowed::class);
 });
 
-test('an unset root is refused', function () {
-    config(['ownshell.projects_root' => null]);
+test('a removed projects folder is refused', function () {
+    app(ProjectsFolder::class)->select($this->base.'/root/app');
+    File::deleteDirectory($this->base.'/root/app');
 
     app(PathGuard::class)->root();
 })->throws(PathNotAllowed::class);
