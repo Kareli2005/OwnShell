@@ -2,12 +2,12 @@ import { router, usePage, usePoll } from '@inertiajs/react';
 import { Play, Plus, Square } from 'lucide-react';
 import { useState } from 'react';
 import EnvironmentDialog from '@/components/environments/environment-dialog';
-import EnvironmentRow from '@/components/environments/environment-row';
+import EnvironmentCard from '@/components/environments/environment-card';
 import type { Environment } from '@/components/environments/types';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import BasePage from '@/layouts/page/base-page';
+import GridPage from '@/layouts/page/grid-page';
 import { bulk, index } from '@/routes/environments';
 
 const POLL_INTERVAL = 4000;
@@ -40,7 +40,7 @@ export default function Environments({
         );
 
     return (
-        <BasePage
+        <GridPage
             title="Environments"
             description="Where your projects live and their terminals run"
             actions={
@@ -51,10 +51,25 @@ export default function Environments({
                     </Button>
                 </EnvironmentDialog>
             }
-        >
-            <div className="overflow-hidden rounded-xl border bg-card shadow-xs">
-                {docker.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-4 border-b p-4">
+            items={environments}
+            itemKey={({ id }) => id}
+            empty="No environments yet."
+            renderItem={(environment) => (
+                <EnvironmentCard
+                    environment={environment}
+                    selected={ids.includes(environment.id)}
+                    onSelect={(checked) =>
+                        setSelected(
+                            checked
+                                ? [...ids, environment.id]
+                                : ids.filter((id) => id !== environment.id),
+                        )
+                    }
+                />
+            )}
+            toolbar={
+                docker.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-card px-4 py-3 shadow-xs">
                         <Checkbox
                             checked={ids.length === docker.length}
                             onCheckedChange={(checked) =>
@@ -83,32 +98,14 @@ export default function Environments({
                             <Square />
                             Stop
                         </Button>
-                    </div>
-                )}
-                <InputError
-                    message={errors.action}
-                    className="border-b px-4 py-2"
-                />
-                <ul className="divide-y">
-                    {environments.map((environment) => (
-                        <EnvironmentRow
-                            key={environment.id}
-                            environment={environment}
-                            selected={ids.includes(environment.id)}
-                            onSelect={(checked) =>
-                                setSelected(
-                                    checked
-                                        ? [...ids, environment.id]
-                                        : ids.filter(
-                                              (id) => id !== environment.id,
-                                          ),
-                                )
-                            }
+                        <InputError
+                            message={errors.action}
+                            className="w-full"
                         />
-                    ))}
-                </ul>
-            </div>
-        </BasePage>
+                    </div>
+                )
+            }
+        />
     );
 }
 
