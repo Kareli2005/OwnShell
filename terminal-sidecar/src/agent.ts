@@ -5,7 +5,7 @@ import { agentEnvironment, AgentRuntime } from './agentRuntime.ts';
 import type { Target } from './ptyManager.ts';
 import { parseEntries, titleOf, Transcript, type Entry, type Item } from './transcript.ts';
 
-export type Mode = 'default' | 'acceptEdits' | 'plan';
+export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto';
 
 export type ChatEvent =
     | { type: 'item'; item: Item }
@@ -19,7 +19,7 @@ export type ChatListener = (event: ChatEvent) => void;
 
 export type Answer = { allow: boolean; always?: boolean; answers?: Record<string, string> };
 
-const MODES: Mode[] = ['default', 'acceptEdits', 'plan'];
+const MODES: Mode[] = ['default', 'acceptEdits', 'plan', 'auto'];
 const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 const IDLE_TTL = 30 * 60 * 1000;
 const UNUSED_TTL = 30 * 1000;
@@ -102,11 +102,28 @@ export class Chat {
         await this.query?.interrupt().catch(() => {});
     }
 
+    /** Show the mode at once, then follow what Claude Code answers. */
     async setMode(mode: Mode): Promise<void> {
-        if (MODES.includes(mode)) {
-            this.mode = mode;
-            await this.query?.setPermissionMode(mode).catch(() => {});
-            this.emitState();
+        if (!MODES.includes(mode)) {
+            return;
+        }
+
+        const previous = this.mode;
+
+        this.noteMode(mode);
+
+        try {
+            const answer = await this.query?.setPermissionMode(mode);
+
+            if (this.mode === mode) {
+                this.noteMode(answer?.mode);
+            }
+        } catch (error) {
+            if (this.mode === mode) {
+                this.noteMode(previous);
+            }
+
+            throw error;
         }
     }
 
@@ -290,6 +307,11 @@ export class Chat {
     private receive(message: Entry & Record<string, any>): void {
         if (message.type === 'system' && message.subtype === 'init') {
             this.saved = true;
+            this.noteMode(message.permissionMode);
+        } else if (message.type === 'system' && message.subtype === 'status') {
+            this.noteMode(message.permissionMode);
+        } else if (message.type === 'system' && message.subtype === 'permission_denied' && this.mode === 'auto') {
+            this.show({ id: randomUUID(), kind: 'notice', text: `Auto mode blocked ${message.tool_name}: ${message.decision_reason || message.message}` });
         } else if (message.type === 'stream_event' && !message.parent_tool_use_id) {
             const { type, content_block: block, delta } = message.event;
 
@@ -325,6 +347,15 @@ export class Chat {
 
             this.setRunning(false);
             void this.refreshUsage();
+        }
+    }
+
+    private noteMode(mode?: string): void {
+        const known = MODES.find((one) => one === mode);
+
+        if (known && known !== this.mode) {
+            this.mode = known;
+            this.emitState();
         }
     }
 

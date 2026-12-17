@@ -1,6 +1,6 @@
 import type { Query } from '@anthropic-ai/claude-agent-sdk';
 
-export type Model = { value: string; resolved: string; name: string; description: string; efforts: string[]; older: boolean };
+export type Model = { value: string; resolved: string; name: string; description: string; efforts: string[]; auto: boolean; older: boolean };
 
 export type Limit = { label: string; percent: number; resetsAt: string | null };
 
@@ -30,6 +30,7 @@ export async function readModels(query: Query): Promise<Model[]> {
         name: model.displayName,
         description: model.description,
         efforts: model.supportedEffortLevels ?? [],
+        auto: model.supportsAutoMode === true,
         older: (model as { overflow?: boolean }).overflow === true,
     }));
 }

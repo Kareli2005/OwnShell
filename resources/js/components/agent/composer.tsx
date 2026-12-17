@@ -1,4 +1,4 @@
-import { ArrowUp, FilePen, Hand, ListChecks, Square } from 'lucide-react';
+import { ArrowUp, FilePen, Hand, ListChecks, Square, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
 import ModelMenu from '@/components/agent/model-menu';
@@ -16,6 +16,7 @@ const modes: [Mode, string, LucideIcon][] = [
     ['default', 'Ask before acting', Hand],
     ['acceptEdits', 'Accept file edits', FilePen],
     ['plan', 'Plan only', ListChecks],
+    ['auto', 'Auto mode', Zap],
 ];
 
 type Props = {
@@ -51,6 +52,9 @@ export default function Composer({
 }: Props) {
     const field = useRef<HTMLTextAreaElement>(null);
     const sendable = ready && !running && text.trim() !== '';
+
+    const autoless =
+        models.find(({ value }) => value === model)?.auto === false;
 
     const submit = () => {
         if (sendable) {
@@ -96,9 +100,13 @@ export default function Composer({
                     >
                         <SelectValue />
                     </SelectTrigger>
-                    <SelectContent>
+                    <SelectContent side="top" align="start" avoidCollisions>
                         {modes.map(([value, label, Icon]) => (
-                            <SelectItem key={value} value={value}>
+                            <SelectItem
+                                key={value}
+                                value={value}
+                                disabled={value === 'auto' && autoless}
+                            >
                                 <Icon />
                                 {label}
                             </SelectItem>
