@@ -18,7 +18,7 @@ export default function BasePage({
         <>
             <Head title={title} />
             <div className="mx-auto flex w-full max-w-5xl flex-1 flex-col p-4 md:p-6">
-                <div className="flex flex-wrap items-start justify-between gap-4">
+                <div className="mb-6 flex flex-wrap items-start justify-between gap-4 md:mb-8">
                     <Heading title={title} description={description} />
                     {actions}
                 </div>

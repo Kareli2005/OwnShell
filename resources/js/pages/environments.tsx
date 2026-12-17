@@ -170,9 +170,17 @@ export default function Environments({
             toolbar={
                 docker.length > 0 && (
                     <div className="flex flex-wrap items-center gap-2">
-                        <p className="flex-1 text-sm text-muted-foreground">
+                        <label className="flex flex-1 items-center gap-2 text-sm text-muted-foreground">
+                            <Checkbox
+                                className="md:hidden"
+                                checked={ids.length === docker.length}
+                                onCheckedChange={(checked) =>
+                                    setSelected(checked === true ? docker : [])
+                                }
+                                aria-label="Select all Docker environments"
+                            />
                             {ids.length} selected
-                        </p>
+                        </label>
                         <Button
                             size="sm"
                             variant="outline"

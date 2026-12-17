@@ -101,7 +101,16 @@ export function useTerminal(environment: number, project: string) {
             try {
                 token = await fetchToken(environment, project);
             } catch (reason) {
-                if (!finished) {
+                if (finished) {
+                    return;
+                }
+
+                if (reason instanceof TypeError) {
+                    retry = window.setTimeout(
+                        () => void connect(),
+                        RETRY_DELAY,
+                    );
+                } else {
                     fail((reason as Error).message);
                 }
 

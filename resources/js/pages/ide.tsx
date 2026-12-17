@@ -1,7 +1,15 @@
 import { Head } from '@inertiajs/react';
-import { PanelLeftOpen, Save, Search, SquareTerminal, X } from 'lucide-react';
+import {
+    Files,
+    PanelLeftOpen,
+    Save,
+    Search,
+    SquareTerminal,
+    X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AppLogo from '@/components/app-logo';
+import AppLogoIcon from '@/components/app-logo-icon';
 import FileTree from '@/components/ide/file-tree';
 import QuickOpen from '@/components/ide/quick-open';
 import ShortcutsDialog from '@/components/ide/shortcuts-dialog';
@@ -13,6 +21,7 @@ import SideRail from '@/components/side-rail';
 import SlidePanel from '@/components/slide-panel';
 import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
+import { useLayout } from '@/hooks/use-layout';
 import { usePresence } from '@/hooks/use-presence';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
@@ -32,6 +41,7 @@ export default function Ide({
     const project: [number, string] = [environment.id, name];
     const editor = useEditor(project);
     const [terminal, setTerminal] = useState(true);
+    const phone = useLayout().layout === 'phone';
     const [files, setFiles] = useState(true);
     const [finding, setFinding] = useState(false);
     const quickOpen = usePresence(finding);
@@ -93,7 +103,24 @@ export default function Ide({
         <div className="flex h-dvh flex-col overflow-hidden">
             <Head title={`${name} - IDE`} />
 
-            <header className="flex items-center gap-3 border-b px-3 py-2 text-sm">
+            <header
+                className={cn(
+                    'flex items-center gap-3 border-b px-3 py-2 text-sm',
+                    phone && 'gap-2 px-2',
+                )}
+            >
+                {phone && (
+                    <Button
+                        size="icon"
+                        variant={files ? 'secondary' : 'ghost'}
+                        className="size-10 shrink-0"
+                        aria-label="Files"
+                        aria-pressed={files}
+                        onClick={() => setFiles(!files)}
+                    >
+                        <Files />
+                    </Button>
+                )}
                 <a
                     href={dashboard().url}
                     target="_blank"
@@ -101,47 +128,53 @@ export default function Ide({
                     aria-label="Dashboard"
                     className="flex shrink-0 items-center gap-1"
                 >
-                    <AppLogo />
+                    {phone ? <AppLogoIcon className="size-6" /> : <AppLogo />}
                 </a>
                 <span className="text-muted-foreground">/</span>
                 <a
                     href={show(project).url}
                     target="_blank"
                     rel="noopener"
-                    className="truncate font-medium hover:underline"
+                    className="min-w-0 truncate font-medium hover:underline"
                 >
                     {name}
                 </a>
-                <span className="truncate text-muted-foreground">
-                    {environment.name}
-                </span>
+                {!phone && (
+                    <span className="truncate text-muted-foreground">
+                        {environment.name}
+                    </span>
+                )}
                 <span className="ml-auto" />
-                <ShortcutsDialog />
+                {!phone && <ShortcutsDialog />}
                 <Button
                     size="sm"
                     variant="outline"
                     disabled={!editor.active}
+                    className="pointer-coarse:h-10"
+                    aria-label="Save"
                     onClick={() => void editor.save()}
                 >
                     <Save />
-                    Save
+                    {!phone && 'Save'}
                 </Button>
                 {terminalEnabled && (
                     <Button
                         size="sm"
                         variant={terminal ? 'secondary' : 'outline'}
+                        className="pointer-coarse:h-10"
                         aria-pressed={terminal}
+                        aria-label="Terminal"
                         onClick={() => setTerminal(!terminal)}
                     >
                         <SquareTerminal />
-                        Terminal
+                        {!phone && 'Terminal'}
                     </Button>
                 )}
             </header>
 
-            <div className="flex min-h-0 flex-1">
+            <div className="relative flex min-h-0 flex-1">
                 <SideRail
-                    open={!files}
+                    open={!files && !phone}
                     actions={[
                         {
                             icon: PanelLeftOpen,
@@ -161,10 +194,11 @@ export default function Ide({
                 <SlidePanel
                     open={files}
                     side="left"
-                    size={`${sidebar.value}px`}
+                    size={phone ? '85vw' : `${sidebar.value}px`}
                     keep
+                    className={cn(phone && 'absolute inset-y-0 left-0 z-20')}
                 >
-                    <aside className="h-full border-r">
+                    <aside className="h-full border-r bg-background">
                         <FileTree
                             project={project}
                             onFind={() => setFinding(true)}
@@ -172,19 +206,24 @@ export default function Ide({
                             active={editor.active}
                             revision={revision}
                             onChange={() => setRevision((value) => value + 1)}
-                            onOpen={(path) => void editor.open(path)}
+                            onOpen={(path) => {
+                                void editor.open(path);
+                                setFiles((shown) => shown && !phone);
+                            }}
                             canRename={(path) =>
                                 !editor.hasUnsaved(path) ||
                                 window.confirm('Unsaved changes will be lost.')
                             }
                             onGone={editor.forget}
                         />
-                        <div
-                            role="separator"
-                            aria-orientation="vertical"
-                            className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize hover:bg-primary/20"
-                            onPointerDown={sidebar.onPointerDown}
-                        />
+                        {!phone && (
+                            <div
+                                role="separator"
+                                aria-orientation="vertical"
+                                className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize hover:bg-primary/20"
+                                onPointerDown={sidebar.onPointerDown}
+                            />
+                        )}
                     </aside>
                 </SlidePanel>
 

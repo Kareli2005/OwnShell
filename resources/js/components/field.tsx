@@ -10,7 +10,7 @@ type Props = PropsWithChildren<{
 
 export default function Field({ id, label, error, children }: Props) {
     return (
-        <div className="grid gap-2">
+        <div className="grid min-w-0 gap-2">
             <Label htmlFor={id}>{label}</Label>
             {children}
             <InputError message={error} />

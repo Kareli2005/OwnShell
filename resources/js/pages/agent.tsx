@@ -22,7 +22,7 @@ import type { Item, Session } from '@/components/agent/types';
 import UsagePanel from '@/components/agent/usage-panel';
 import { useAgent } from '@/components/agent/use-agent';
 import { useAttachments } from '@/components/agent/use-attachments';
-import { useLayout } from '@/components/agent/use-layout';
+import { useLayout } from '@/hooks/use-layout';
 import SideRail from '@/components/side-rail';
 import SlidePanel from '@/components/slide-panel';
 import AppLogo from '@/components/app-logo';
