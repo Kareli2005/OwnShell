@@ -1,7 +1,11 @@
 import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentManager, type ChatEvent } from '../src/agent.ts';
 import { AgentRuntime } from '../src/agentRuntime.ts';
+import { describeFiles, imageType, Uploads } from '../src/uploads.ts';
 import { titleOf, parseEntries, Transcript } from '../src/transcript.ts';
 
 const ID = '11111111-2222-3333-4444-555555555555';
@@ -162,6 +166,44 @@ test('changes the mode at once and goes back when it is refused', async () => {
     await assert.rejects(chat.setMode('plan'), /Not available/);
     assert.equal(chat.snapshot().mode, 'auto');
     manager.closeAll();
+});
+
+test('sends attached files and shows them again later', async () => {
+    const home = process.env.HOME;
+    process.env.HOME = await mkdtemp(join(tmpdir(), 'ownshell-'));
+
+    try {
+        const seen: any = {};
+        const manager = new AgentManager(new FakeRuntime(), fakeQuery(seen));
+        const chat = manager.attach('key', ID, { cwd: '/tmp' }, () => {});
+        const png = Buffer.from('\x89PNG\r\n\x1a\n....', 'latin1');
+        const image = await manager.upload(null, ID, 'a b.png', png.toString('base64'));
+        const text = await manager.upload(null, ID, '../../x\n"$(id)".txt', Buffer.from('hi').toString('base64'));
+        const path = await new Uploads().path(null, ID, text);
+
+        assert.match(image, /^[0-9a-f]{8}-a b\.png$/);
+        assert.ok(path.startsWith(`${process.env.HOME}/.ownshell/uploads/${ID}/`) && !text.includes('/'));
+        assert.deepEqual(await manager.image(null, ID, image), { type: 'image/png', data: png.toString('base64') });
+        await assert.rejects(manager.image(null, ID, text), /not an image/);
+        await assert.rejects(manager.image(null, ID, '../secret'), /Unknown/);
+
+        await chat.send('look', [image, text]);
+        await tick();
+        assert.deepEqual(seen.prompt.map(({ type }: any) => type), ['image', 'text', 'text']);
+        assert.deepEqual(chat.snapshot().items[0].files, [image, text]);
+
+        const signal = new AbortController().signal;
+        assert.equal((await seen.canUseTool('Read', { file_path: path }, { signal })).behavior, 'allow');
+
+        const [item] = new Transcript().apply({ type: 'user', message: { content: seen.prompt } });
+        assert.deepEqual([item.text, item.files], ['look', [image, text]]);
+        assert.equal(titleOf([{ type: 'user', message: { content: [{ type: 'text', text: describeFiles([path]) }] } }]), text.slice(9));
+        assert.equal(imageType(Buffer.from('plain')), null);
+        manager.closeAll();
+    } finally {
+        await rm(process.env.HOME!, { recursive: true });
+        process.env.HOME = home;
+    }
 });
 
 test('refuses ids that are not conversation ids', () => {

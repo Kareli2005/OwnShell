@@ -9,6 +9,7 @@ import {
     RefreshCw,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { SentFiles } from '@/components/agent/attachments';
 import ChatList from '@/components/agent/chat-list';
 import Composer from '@/components/agent/composer';
 import CopyButton from '@/components/agent/copy-button';
@@ -19,6 +20,7 @@ import Steps from '@/components/agent/steps';
 import type { Item, Session } from '@/components/agent/types';
 import UsagePanel from '@/components/agent/usage-panel';
 import { useAgent } from '@/components/agent/use-agent';
+import { useAttachments } from '@/components/agent/use-attachments';
 import SideRail from '@/components/side-rail';
 import SlidePanel from '@/components/slide-panel';
 import AppLogo from '@/components/app-logo';
@@ -89,6 +91,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const [details, setDetails] = useState(() => window.innerWidth >= 1280);
     const [away, setAway] = useState(false);
     const chat = useAgent(project, chatId);
+    const files = useAttachments(project, chatId);
+    const [dropping, setDropping] = useState(false);
     const scroller = useRef<HTMLDivElement>(null);
     const follow = useRef(true);
     const rows = toRows(chat.items);
@@ -146,15 +150,19 @@ export default function Agent({ projectName: name, environment, path }: Props) {
             <Composer
                 text={text}
                 onText={setText}
+                attachments={files.attachments}
+                onAttach={files.add}
+                onDetach={files.remove}
                 ready={chat.ready}
                 running={chat.running}
                 mode={chat.mode}
                 models={chat.models}
                 model={chat.model}
                 effort={chat.effort}
-                onSubmit={(message) => {
+                onSubmit={(message, names) => {
                     follow.current = true;
-                    chat.submit(message);
+                    chat.submit(message, names);
+                    files.clear();
                 }}
                 onStop={chat.stop}
                 onMode={chat.setMode}
@@ -168,10 +176,19 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         switch (item.kind) {
             case 'user':
                 return (
-                    <div className="flex justify-end pt-4">
-                        <p className="max-w-[85%] rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
-                            {item.text}
-                        </p>
+                    <div className="flex flex-col items-end gap-2 pt-4">
+                        {item.files && (
+                            <SentFiles
+                                project={project}
+                                chat={chatId}
+                                files={item.files}
+                            />
+                        )}
+                        {item.text?.trim() && (
+                            <p className="max-w-[85%] rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
+                                {item.text}
+                            </p>
+                        )}
                     </div>
                 );
             case 'text':
@@ -352,7 +369,32 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     ]}
                 />
 
-                <main className="flex min-w-0 flex-1 flex-col">
+                <main
+                    className="relative flex min-w-0 flex-1 flex-col"
+                    onDragOver={(event) => {
+                        if (event.dataTransfer.types.includes('Files')) {
+                            event.preventDefault();
+                            setDropping(true);
+                        }
+                    }}
+                    onDragLeave={({ currentTarget, relatedTarget }) => {
+                        if (!currentTarget.contains(relatedTarget as Node)) {
+                            setDropping(false);
+                        }
+                    }}
+                    onDrop={(event) => {
+                        if (event.dataTransfer.types.includes('Files')) {
+                            event.preventDefault();
+                            setDropping(false);
+                            files.add([...event.dataTransfer.files]);
+                        }
+                    }}
+                >
+                    {dropping && (
+                        <div className="pointer-events-none absolute inset-3 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-ring bg-background/80 font-medium">
+                            Drop files to attach them
+                        </div>
+                    )}
                     {rows.length === 0 ? (
                         <div className="flex flex-1 animate-in flex-col items-center justify-center gap-6 overflow-y-auto px-4 pb-28 fade-in-0">
                             <div className="flex flex-col items-center gap-4 text-center">

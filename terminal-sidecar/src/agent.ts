@@ -3,6 +3,7 @@ import { query as sdkQuery, type PermissionResult, type PermissionUpdate, type Q
 import { NO_USAGE, readAccount, readContext, readModels, type Model, type Usage } from './agentUsage.ts';
 import { agentEnvironment, AgentRuntime } from './agentRuntime.ts';
 import type { Target } from './ptyManager.ts';
+import { describeFiles, imageType, Uploads } from './uploads.ts';
 import { parseEntries, titleOf, Transcript, type Entry, type Item } from './transcript.ts';
 
 export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto';
@@ -24,6 +25,8 @@ const EFFORTS = ['low', 'medium', 'high', 'xhigh', 'max'] as const;
 const IDLE_TTL = 30 * 60 * 1000;
 const UNUSED_TTL = 30 * 1000;
 const CONTEXT_INTERVAL = 5000;
+const MAX_FILES = 10;
+const IMAGE_LIMIT = 3.75 * 1024 * 1024;
 
 export const isChatId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
 
@@ -54,8 +57,10 @@ export class Chat {
     private id: string;
     private runtime: AgentRuntime;
     private run: typeof sdkQuery;
+    private uploads: Uploads;
 
-    constructor(id: string, target: Target, runtime: AgentRuntime, run: typeof sdkQuery) {
+    constructor(id: string, target: Target, runtime: AgentRuntime, run: typeof sdkQuery, uploads: Uploads) {
+        this.uploads = uploads;
         this.id = id;
         this.target = target;
         this.runtime = runtime;
@@ -77,24 +82,67 @@ export class Chat {
         return { items: [...this.transcript.items.values()], usage: this.usage, ...this.state() };
     }
 
-    async send(text: string): Promise<void> {
+    async send(text: string, files: string[] = []): Promise<void> {
         await this.ready;
 
-        if (this.running || !text.trim()) {
+        if (this.running || (!text.trim() && files.length === 0)) {
             return;
         }
 
+        if (files.length > MAX_FILES) {
+            throw new Error(`You can attach up to ${MAX_FILES} files.`);
+        }
+
         this.used = true;
-        this.show({ id: randomUUID(), kind: 'user', text });
+        this.show({ id: randomUUID(), kind: 'user', text, ...(files.length > 0 ? { files } : {}) });
         this.setRunning(true);
 
         try {
+            const content = files.length > 0 ? await this.withFiles(text, files) : text;
+
             await this.warm();
 
-            this.push!({ type: 'user', message: { role: 'user', content: text }, parent_tool_use_id: null });
+            this.push!({ type: 'user', message: { role: 'user', content }, parent_tool_use_id: null });
         } catch (error) {
             this.fail((error as Error).message);
         }
+    }
+
+    /** Put images in the message itself and name the place of every file. */
+    private async withFiles(text: string, files: string[]): Promise<Exclude<SDKUserMessage['message']['content'], string>> {
+        const container = this.target.container ?? null;
+        const content: Exclude<SDKUserMessage['message']['content'], string> = [];
+        const paths: string[] = [];
+
+        for (const name of files) {
+            paths.push(await this.uploads.path(container, this.id, name));
+
+            const data = await this.uploads.read(container, this.id, name);
+            const type = imageType(data);
+
+            if (type && data.length <= IMAGE_LIMIT) {
+                content.push({ type: 'image', source: { type: 'base64', media_type: type, data: data.toString('base64') } });
+            }
+        }
+
+        content.push({ type: 'text', text: describeFiles(paths) });
+
+        if (text.trim()) {
+            content.push({ type: 'text', text });
+        }
+
+        return content;
+    }
+
+    /** Whether Claude wants to read a file the user attached to this chat. */
+    private async attached(name: string, input: Record<string, unknown>): Promise<boolean> {
+        const path = String(input.file_path ?? '');
+
+        if (name !== 'Read' || !path.includes(`/uploads/${this.id}/`)) {
+            return false;
+        }
+
+        return this.uploads.path(this.target.container ?? null, this.id, path.slice(path.lastIndexOf('/') + 1)).then((own) => own === path, () => false);
     }
 
     async interrupt(): Promise<void> {
@@ -229,7 +277,10 @@ export class Chat {
                 systemPrompt: { type: 'preset', preset: 'claude_code' },
                 settingSources: ['user', 'project', 'local'],
                 includePartialMessages: true,
-                canUseTool: (name, input, options) => this.ask(name, input, options.signal, options.suggestions),
+                canUseTool: async (name, input, options) =>
+                    (await this.attached(name, input))
+                        ? { behavior: 'allow', updatedInput: input }
+                        : this.ask(name, input, options.signal, options.suggestions),
             },
         });
 
@@ -443,9 +494,11 @@ export class AgentManager {
     private chats = new Map<string, Chat>();
 
     readonly runtime: AgentRuntime;
+    readonly uploads: Uploads;
     private run: typeof sdkQuery;
 
-    constructor(runtime = new AgentRuntime(), run: typeof sdkQuery = sdkQuery) {
+    constructor(runtime = new AgentRuntime(), run: typeof sdkQuery = sdkQuery, uploads = new Uploads()) {
+        this.uploads = uploads;
         this.runtime = runtime;
         this.run = run;
     }
@@ -455,7 +508,7 @@ export class AgentManager {
             throw new Error('Unknown conversation.');
         }
 
-        const chat = this.chats.get(key) ?? new Chat(id, target, this.runtime, this.run);
+        const chat = this.chats.get(key) ?? new Chat(id, target, this.runtime, this.run, this.uploads);
 
         this.chats.set(key, chat);
         clearTimeout(chat.timer);
@@ -470,6 +523,31 @@ export class AgentManager {
         if (chat?.listeners.delete(listener) && chat.listeners.size === 0) {
             this.expire(key, chat);
         }
+    }
+
+    /** Save a file for the next message of a conversation and return its new name. */
+    upload(container: string | null, chat: string, name: string, data: string): Promise<string> {
+        if (!isChatId(chat)) {
+            throw new Error('Unknown conversation.');
+        }
+
+        return this.uploads.save(container, chat, name, data);
+    }
+
+    /** Return an attached image for showing it on the page. */
+    async image(container: string | null, chat: string, name: string): Promise<{ type: string; data: string }> {
+        if (!isChatId(chat)) {
+            throw new Error('Unknown conversation.');
+        }
+
+        const data = await this.uploads.read(container, chat, name);
+        const type = imageType(data);
+
+        if (!type) {
+            throw new Error('This file is not an image.');
+        }
+
+        return { type, data: data.toString('base64') };
     }
 
     /** List the saved conversations of a project, newest first. */

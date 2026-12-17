@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import { attachedIn } from './uploads.ts';
 
 export type Item = {
     id: string;
@@ -10,6 +11,7 @@ export type Item = {
     error?: boolean;
     status?: 'pending' | 'allowed' | 'denied';
     canAlways?: boolean;
+    files?: string[];
 };
 
 type Block = {
@@ -78,6 +80,14 @@ export class Transcript {
         const blocks: Block[] = typeof content === 'string' ? [{ type: 'text', text: content }] : content;
         const changed: Item[] = entry.type === 'assistant' ? this.using(entry.message?.model) : [];
 
+        const files = entry.type === 'user' ? blocks.flatMap((block) => (block.type === 'text' && attachedIn(block.text ?? '')) || []) : [];
+
+        if (files.length > 0) {
+            const text = blocks.filter((block) => block.type === 'text' && !attachedIn(block.text ?? '')).map((block) => block.text).join('\n');
+
+            return [this.upsert({ id: randomUUID(), kind: 'user', text, files })];
+        }
+
         for (const block of blocks) {
             if (block.type === 'text' && block.text?.trim()) {
                 if (entry.type === 'assistant') {
@@ -125,7 +135,7 @@ export function titleOf(entries: Entry[]): string | null {
             const first = transcript.apply(entry).find((item) => item.kind === 'user');
 
             if (first) {
-                return first.text!.slice(0, 80);
+                return (first.text || first.files!.map((name) => name.slice(9)).join(', ')).slice(0, 80);
             }
         }
     }

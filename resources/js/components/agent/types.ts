@@ -8,6 +8,7 @@ export type Item = {
     error?: boolean;
     status?: 'pending' | 'allowed' | 'denied';
     canAlways?: boolean;
+    files?: string[];
 };
 
 export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto';
