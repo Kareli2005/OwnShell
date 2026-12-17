@@ -72,23 +72,22 @@ export default function Environments({
         {
             key: 'name',
             header: 'Name',
-            cell: ({ name, type, image }) => {
+            cell: ({ name, type }) => {
                 const Icon = type === 'docker' ? Container : Server;
 
                 return (
-                    <div className="flex items-center gap-2">
+                    <div className="flex items-center gap-2 font-medium whitespace-nowrap">
                         <Icon className="size-4 shrink-0 text-muted-foreground" />
-                        <div>
-                            <p className="font-medium whitespace-nowrap">
-                                {name}
-                            </p>
-                            <p className="text-xs text-muted-foreground">
-                                {image ?? 'Runs directly on the server'}
-                            </p>
-                        </div>
+                        {name}
                     </div>
                 );
             },
+        },
+        {
+            key: 'description',
+            header: 'Description',
+            cell: ({ image }) => image ?? 'Runs directly on the server',
+            className: 'text-muted-foreground',
         },
         {
             key: 'status',
