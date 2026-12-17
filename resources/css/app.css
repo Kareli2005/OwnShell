@@ -165,3 +165,21 @@
         transition-duration: 1ms !important;
     }
 }
+
+/* Outside a layer so it also overrides the cursor-default of ui components. */
+:is(
+    a[href],
+    button,
+    summary,
+    select,
+    label[for],
+    input:is([type='checkbox'], [type='radio'], [type='submit'], [type='button']),
+    [role='button'],
+    [role='option'],
+    [role='menuitem'],
+    [role='menuitemcheckbox'],
+    [role='menuitemradio'],
+    [role='tab']
+):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+    cursor: pointer;
+}
