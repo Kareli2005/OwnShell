@@ -31,6 +31,7 @@ import { Button } from '@/components/ui/button';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
+import { uuid } from '@/lib/browser';
 import { cn } from '@/lib/utils';
 import { dashboard, ide } from '@/routes';
 import { sessions as sessionsRoute } from '@/routes/agent';
@@ -59,8 +60,7 @@ const suggestions: [string, string][] = [
 ];
 
 const chatInUrl = () =>
-    new URLSearchParams(window.location.search).get('chat') ??
-    crypto.randomUUID();
+    new URLSearchParams(window.location.search).get('chat') ?? uuid();
 
 /** Put tool calls that follow each other together, leaving out answered requests. */
 function toRows(items: Item[]): Item[][] {
@@ -305,7 +305,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 <Button
                     size="sm"
                     className="w-full pointer-coarse:h-11"
-                    onClick={() => open(crypto.randomUUID())}
+                    onClick={() => open(uuid())}
                 >
                     <Plus />
                     New chat
@@ -376,7 +376,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         variant="ghost"
                         className="size-11"
                         aria-label="New chat"
-                        onClick={() => open(crypto.randomUUID())}
+                        onClick={() => open(uuid())}
                     >
                         <Plus />
                     </Button>
@@ -451,7 +451,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             {
                                 icon: Plus,
                                 label: 'New chat',
-                                onClick: () => open(crypto.randomUUID()),
+                                onClick: () => open(uuid()),
                             },
                         ]}
                     />

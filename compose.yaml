@@ -7,14 +7,13 @@ x-app: &app
   pull_policy: never
   volumes:
     - .:/app
-  environment:
-    DOMAIN: ${DOMAIN:?Run scripts/setup.sh first}
-    APP_URL: https://${DOMAIN:?Run scripts/setup.sh first}
+  environment: &env
+    APP_URL: http://localhost
+    SESSION_COOKIE: ownshell-${OWNSHELL_INSTANCE}-session
     APP_ENV: production
     APP_DEBUG: "false"
     INERTIA_SSR_ENABLED: "false"
     SERVER_PROJECTS_ROOT: ${SERVER_PROJECTS_ROOT:?Run scripts/setup.sh first}
-    VITE_DEV_DOMAIN: ${DOMAIN:?Run scripts/setup.sh first}
     SERVER_AGENT_URL: http://host.docker.internal:${TERMINAL_SIDECAR_PORT:?Run scripts/setup.sh first}
   restart: unless-stopped
 
@@ -43,6 +42,9 @@ services:
     profiles: [hot]
     user: dev
     command: npm run dev
+    environment:
+      <<: *env
+      VITE_DEV_DOMAIN: ${DOMAIN:-}
     depends_on:
       init:
         condition: service_completed_successfully
@@ -51,17 +53,20 @@ services:
     image: nginx:stable-alpine
     extra_hosts:
       - host.docker.internal:host-gateway
+    ports:
+      - "${OWNSHELL_BIND:-127.0.0.1}:${OWNSHELL_PORT:-}:8080"
     networks:
       default:
       proxy:
         aliases:
-          - ${DOMAIN}.ownshell
+          - ${OWNSHELL_INSTANCE}.ownshell
+          - ${DOMAIN:-unset}.ownshell
     environment:
-      DOMAIN: ${DOMAIN:?Run scripts/setup.sh first}
       TERMINAL_SIDECAR_PORT: ${TERMINAL_SIDECAR_PORT:?Run scripts/setup.sh first}
     volumes:
       - ./public:/app/public:ro
       - ./docker/nginx.conf.template:/etc/nginx/templates/default.conf.template:ro
+      - ./docker/ownshell.inc.template:/etc/nginx/templates/ownshell.inc.template:ro
     depends_on:
       - app
     restart: unless-stopped

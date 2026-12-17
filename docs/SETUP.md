@@ -6,17 +6,25 @@ The first time you open OwnShell it asks you to register. Do it right after star
 
 ## Install
 
-Point the domain at the server, clone the repository and run this inside it:
+Clone the repository and run this inside it:
 
 ```bash
-sudo sh scripts/setup.sh your.domain
+sudo sh scripts/setup.sh
 ```
 
-It writes the missing values to `.env`, starts the app and installs the server service. It needs Docker and Node 22.18 or newer, and your user must be in the `docker` group.
+It writes the missing values to `.env`, starts the app and installs the server service, then prints the address, `http://SERVER-IP:8080` or the next free port. It needs Docker and Node 22.18 or newer, and your user must be in the `docker` group.
+
+## Domain and ports
+
+Point the domain at the server, then set it on **Settings → Network**. There you can also choose the certificate (self-signed, your own or Let's Encrypt), change the ports and turn off access by port. A change that fails is undone.
+
+Turn access by port off once the domain works: it is plain HTTP. If the domain stops working, set `OWNSHELL_BIND=0.0.0.0` in `.env` and run `docker compose up -d`.
+
+To set the domain during install, run `sudo sh scripts/setup.sh your.domain`.
 
 ## Several copies on one server
 
-Clone the repository again and run the same command with another domain. Each copy gets its own containers, database, keys, service, port and folders:
+Clone the repository again and run the same command. Each copy gets its own containers, database, keys, service, port and folders:
 
 | What | Where |
 | --- | --- |
@@ -24,7 +32,7 @@ Clone the repository again and run the same command with another domain. Each co
 | Docker environments | `~/ownshell/<name>/<environment>` |
 | Server service | `ownshell-terminal-<name>` |
 
-The name comes from the domain; set `OWNSHELL_INSTANCE` in `.env` before the first run to choose another. Copies share projects only when you pick the same folder in both. Deleting an environment erases its projects for every copy that uses the folder.
+The name comes from the domain, or is `ownshell`, `ownshell-2` and so on without one; set `OWNSHELL_INSTANCE` in `.env` before the first run to choose another. Copies share projects only when you pick the same folder in both. Deleting an environment erases its projects for every copy that uses the folder.
 
 One shared Nginx (`/etc/ownshell/proxy`) listens on ports 80 and 443 and sends each domain to its own copy.
 
@@ -40,6 +48,8 @@ sudo docker compose exec -u dev app php artisan ownshell:reset-account
 ```
 
 Nginx trusts Cloudflare to report the visitor's address. Behind another proxy, change the ranges in `docker/proxy/nginx.conf`.
+
+Some things need HTTPS and do not work over plain HTTP, such as the location rule.
 
 ## Updating
 

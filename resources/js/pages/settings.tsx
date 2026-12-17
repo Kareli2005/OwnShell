@@ -1,4 +1,10 @@
-import { Palette, ShieldCheck, ToggleRight, UserRound } from 'lucide-react';
+import {
+    Globe,
+    Palette,
+    ShieldCheck,
+    ToggleRight,
+    UserRound,
+} from 'lucide-react';
 import AppearanceTabs from '@/components/appearance-tabs';
 import Section from '@/components/section';
 import Account from '@/components/settings/account';
@@ -6,6 +12,7 @@ import type { AccountProps } from '@/components/settings/account';
 import Authentication from '@/components/settings/authentication';
 import type { AuthenticationProps } from '@/components/settings/authentication';
 import Features from '@/components/settings/features';
+import Network from '@/components/settings/network';
 import type { Feature } from '@/components/settings/features';
 import TabbedPage from '@/layouts/page/tabbed-page';
 import { settings } from '@/routes';
@@ -33,6 +40,12 @@ export default function Settings({
                     content: (
                         <Authentication twoFactor={twoFactor} access={access} />
                     ),
+                },
+                {
+                    id: 'network',
+                    title: 'Network',
+                    icon: Globe,
+                    content: <Network />,
                 },
                 {
                     id: 'features',
