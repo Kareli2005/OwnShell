@@ -43,6 +43,24 @@ services:
       init:
         condition: service_completed_successfully
 
+  terminal:
+    <<: *app
+    user: dev
+    working_dir: /app/terminal-sidecar
+    command: sh -c "npm ci && exec node src/index.ts"
+    init: true
+    volumes:
+      - .:/app
+      - ${PROJECTS_ROOT:-./storage/app/projects}:${PROJECTS_ROOT:-/projects}
+      - terminal_modules:/app/terminal-sidecar/node_modules
+    environment:
+      APP_URL: https://${DOMAIN:-dev.vendigo.ge}
+      TERMINAL_SIGNING_SECRET: ${TERMINAL_SIGNING_SECRET:-}
+      TERMINAL_SIDECAR_HOST: 0.0.0.0
+    depends_on:
+      init:
+        condition: service_completed_successfully
+
   nginx:
     image: nginx:stable-alpine
     ports:
@@ -57,3 +75,6 @@ services:
     depends_on:
       - app
     restart: unless-stopped
+
+volumes:
+  terminal_modules:

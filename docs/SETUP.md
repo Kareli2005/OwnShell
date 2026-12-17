@@ -24,7 +24,14 @@ sudo docker compose restart nginx
 
 ## Terminal sidecar
 
-Not connected to the web app yet.
+Docker runs it as the `terminal` service, reached through Nginx at `/terminal/ws`. There is no terminal page yet.
+
+```bash
+sudo docker compose up -d --build
+sudo docker compose restart nginx
+```
+
+To run its tests:
 
 ```bash
 cd terminal-sidecar
