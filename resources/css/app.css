@@ -8,6 +8,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
+    --default-transition-duration: 300ms;
+
     --font-sans:
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
         'Apple Color Emoji', 'Segoe UI Emoji', 'Segoe UI Symbol',
@@ -139,5 +141,129 @@
 
     body {
         @apply bg-background text-foreground;
+    }
+}
+
+@layer base {
+    *,
+    ::before,
+    ::after {
+        --tw-animation-duration: 300ms;
+    }
+}
+
+[data-sonner-toast] {
+    transition-duration: 300ms !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+        animation-duration: 1ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 1ms !important;
+    }
+}
+
+/* Outside a layer so it also overrides the cursor-default of ui components. */
+:is(
+    a[href],
+    button,
+    summary,
+    select,
+    label[for],
+    input:is(
+        [type='checkbox'],
+        [type='radio'],
+        [type='submit'],
+        [type='button']
+    ),
+    [role='button'],
+    [role='option'],
+    [role='menuitem'],
+    [role='menuitemcheckbox'],
+    [role='menuitemradio'],
+    [role='tab']
+):not(:disabled, [aria-disabled='true'], [data-disabled]) {
+    cursor: pointer;
+}
+
+/* Chart colours, in the order that stays readable with colour blindness. */
+:root {
+    --viz-1: #257de0;
+    --viz-2: #f47230;
+    --viz-3: #00b894;
+    --viz-4: #f2a600;
+    --viz-5: #ee7fac;
+}
+
+.dark {
+    --viz-1: #338ced;
+    --viz-2: #e76624;
+    --viz-3: #00a888;
+    --viz-4: #d28e05;
+    --viz-5: #e24d8b;
+}
+
+@layer components {
+    .markdown {
+        @apply leading-7 break-words;
+
+        > * + * {
+            @apply mt-3;
+        }
+
+        h1,
+        h2,
+        h3,
+        h4 {
+            @apply mt-5 font-semibold;
+        }
+
+        h1 {
+            @apply text-xl;
+        }
+
+        h2 {
+            @apply text-lg;
+        }
+
+        ul {
+            @apply list-disc pl-6;
+        }
+
+        ol {
+            @apply list-decimal pl-6;
+        }
+
+        a {
+            @apply underline;
+        }
+
+        code {
+            @apply rounded bg-muted px-1 py-0.5 font-mono text-sm;
+        }
+
+        pre {
+            @apply overflow-x-auto p-3 text-sm leading-6;
+        }
+
+        pre code {
+            @apply bg-transparent p-0;
+        }
+
+        table {
+            @apply block overflow-x-auto text-sm;
+        }
+
+        th,
+        td {
+            @apply border px-3 py-1 text-left;
+        }
+
+        blockquote {
+            @apply border-l-2 pl-3 text-muted-foreground;
+        }
     }
 }

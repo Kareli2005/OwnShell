@@ -1,0 +1,140 @@
+import { ArrowUp, FilePen, Hand, ListChecks, Square } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import ModelMenu from '@/components/agent/model-menu';
+import type { Mode, Model } from '@/components/agent/types';
+import { Button } from '@/components/ui/button';
+import {
+    Select,
+    SelectContent,
+    SelectItem,
+    SelectTrigger,
+    SelectValue,
+} from '@/components/ui/select';
+
+const modes: [Mode, string, LucideIcon][] = [
+    ['default', 'Ask before acting', Hand],
+    ['acceptEdits', 'Accept file edits', FilePen],
+    ['plan', 'Plan only', ListChecks],
+];
+
+type Props = {
+    text: string;
+    onText: (text: string) => void;
+    ready: boolean;
+    running: boolean;
+    mode: Mode;
+    models: Model[];
+    model: string;
+    effort: string;
+    onSubmit: (text: string) => void;
+    onStop: () => void;
+    onMode: (mode: Mode) => void;
+    onModel: (model: string) => void;
+    onEffort: (effort: string) => void;
+};
+
+export default function Composer({
+    text,
+    onText,
+    ready,
+    running,
+    mode,
+    models,
+    model,
+    effort,
+    onSubmit,
+    onStop,
+    onMode,
+    onModel,
+    onEffort,
+}: Props) {
+    const field = useRef<HTMLTextAreaElement>(null);
+    const sendable = ready && !running && text.trim() !== '';
+
+    const submit = () => {
+        if (sendable) {
+            onSubmit(text);
+            onText('');
+        }
+    };
+
+    useEffect(() => field.current?.focus(), [ready]);
+
+    return (
+        <div className="rounded-xl border bg-card p-2 shadow-sm transition-colors focus-within:border-ring">
+            <textarea
+                ref={field}
+                rows={1}
+                value={text}
+                aria-label="Message"
+                placeholder="Describe a change or ask about this project"
+                className="field-sizing-content max-h-60 min-h-14 w-full resize-none bg-transparent px-2.5 py-2 outline-none placeholder:text-muted-foreground"
+                onChange={(event) => onText(event.target.value)}
+                onKeyDown={(event) => {
+                    if (
+                        event.key === 'Enter' &&
+                        !event.shiftKey &&
+                        !event.nativeEvent.isComposing
+                    ) {
+                        event.preventDefault();
+                        submit();
+                    } else if (event.key === 'Escape' && running) {
+                        onStop();
+                    }
+                }}
+            />
+            <div className="flex items-center gap-2">
+                <Select
+                    value={mode}
+                    onValueChange={(value) => onMode(value as Mode)}
+                >
+                    <SelectTrigger
+                        size="sm"
+                        className="border-0 shadow-none hover:bg-accent dark:bg-transparent dark:hover:bg-accent max-sm:[&_[data-slot=select-value]]:text-[0px]"
+                        aria-label="Permission mode"
+                    >
+                        <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                        {modes.map(([value, label, Icon]) => (
+                            <SelectItem key={value} value={value}>
+                                <Icon />
+                                {label}
+                            </SelectItem>
+                        ))}
+                    </SelectContent>
+                </Select>
+                <span className="ml-auto" />
+                <ModelMenu
+                    models={models}
+                    model={model}
+                    effort={effort}
+                    onModel={onModel}
+                    onEffort={onEffort}
+                />
+                {running ? (
+                    <Button
+                        size="icon"
+                        variant="secondary"
+                        className="size-8"
+                        aria-label="Stop"
+                        onClick={onStop}
+                    >
+                        <Square />
+                    </Button>
+                ) : (
+                    <Button
+                        size="icon"
+                        className="size-8"
+                        aria-label="Send"
+                        disabled={!sendable}
+                        onClick={submit}
+                    >
+                        <ArrowUp />
+                    </Button>
+                )}
+            </div>
+        </div>
+    );
+}

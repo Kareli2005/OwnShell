@@ -1,6 +1,7 @@
 <?php
 
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
 /*
@@ -47,4 +48,12 @@ expect()->extend('toBeOne', function () {
 function something()
 {
     // ..
+}
+
+/** @param  array<string, mixed>  $results */
+function fakeAgent(array $results): void
+{
+    Http::fake(
+        fn ($request) => Http::response(['result' => $results[$request['method']] ?? null]),
+    );
 }

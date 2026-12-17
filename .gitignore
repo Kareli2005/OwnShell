@@ -5,6 +5,8 @@
 /public/fonts-manifest.dev.json
 /public/hot
 /public/storage
+/src/projects/*
+!/src/projects/.gitkeep
 /storage/*.key
 /storage/pail
 /resources/js/actions

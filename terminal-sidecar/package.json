@@ -1,0 +1,21 @@
+{
+    "name": "ownshell-terminal-sidecar",
+    "private": true,
+    "type": "module",
+    "engines": {
+        "node": ">=22.18"
+    },
+    "scripts": {
+        "start": "node src/index.ts",
+        "test": "node --test test/*.test.ts"
+    },
+    "dependencies": {
+        "@anthropic-ai/claude-agent-sdk": "^0.3.351",
+        "node-pty": "^1.1.0",
+        "ws": "^8.23.3"
+    },
+    "devDependencies": {
+        "@types/node": "^22.20.8",
+        "@types/ws": "^8.18.2"
+    }
+}

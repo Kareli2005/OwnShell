@@ -1,11 +1,62 @@
 <?php
 
+use App\Http\Controllers\AgentController;
+use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\EnvironmentController;
+use App\Http\Controllers\FileController;
+use App\Http\Controllers\FolderController;
+use App\Http\Controllers\IdeController;
+use App\Http\Controllers\LocationController;
+use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\RegistrationController;
+use App\Http\Controllers\TerminalTokenController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'welcome')->name('home');
+Route::redirect('/', '/dashboard')->name('home');
+
+Route::middleware('guest')->group(function () {
+    Route::get('register', [RegistrationController::class, 'show'])->name('register');
+    Route::post('register', [RegistrationController::class, 'store'])->middleware('throttle:6,1')->name('register.store');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('location', [LocationController::class, 'show'])->name('location.show');
+    Route::post('location', [LocationController::class, 'store'])->middleware('throttle:10,1')->name('location.store');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
-    Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::get('environments', [EnvironmentController::class, 'index'])->name('environments.index');
+    Route::post('environments', [EnvironmentController::class, 'store'])->name('environments.store');
+    Route::post('environments/bulk', [EnvironmentController::class, 'bulk'])->name('environments.bulk');
+    Route::put('environments/{environment}', [EnvironmentController::class, 'update'])->name('environments.update');
+    Route::delete('environments/{environment}', [EnvironmentController::class, 'destroy'])->name('environments.destroy');
+    Route::get('api/folders', [FolderController::class, 'index'])->name('folders.index');
+    Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
+    Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
+    Route::get('projects/{environment}/{project}', [ProjectController::class, 'show'])->name('projects.show');
+    Route::put('projects/{environment}/{project}', [ProjectController::class, 'update'])->name('projects.update');
+    Route::delete('projects/{environment}/{project}', [ProjectController::class, 'destroy'])->name('projects.destroy');
+    Route::redirect('ide', '/projects');
+    Route::get('ide/{environment}/{project}', IdeController::class)->name('ide');
+    Route::controller(FileController::class)->prefix('api/ide/{environment}/{project}')->name('ide.files.')->group(function () {
+        Route::get('files', 'index')->name('index');
+        Route::get('all', 'all')->name('all');
+        Route::post('upload', 'upload')->name('upload');
+        Route::get('file', 'show')->name('show');
+        Route::put('file', 'update')->name('update');
+        Route::post('file', 'store')->name('store');
+        Route::patch('file', 'rename')->name('rename');
+        Route::delete('file', 'destroy')->name('destroy');
+    });
+    Route::get('agent/{environment}/{project}', [AgentController::class, 'show'])->name('agent');
+    Route::get('api/agent/{environment}/{project}/sessions', [AgentController::class, 'sessions'])->name('agent.sessions');
+    Route::post('api/agent/{environment}/{project}/token', [AgentController::class, 'token'])
+        ->middleware('throttle:60,1')
+        ->name('agent.token');
+    Route::post('api/terminal/token', [TerminalTokenController::class, 'store'])
+        ->middleware('throttle:30,1')
+        ->name('terminal.token');
 });
 
 require __DIR__.'/settings.php';

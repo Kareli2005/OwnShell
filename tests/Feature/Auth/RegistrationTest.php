@@ -1,25 +1,28 @@
 <?php
 
-use Laravel\Fortify\Features;
+use App\Models\User;
 
-beforeEach(function () {
-    $this->skipUnlessFortifyHas(Features::registration());
+$account = ['username' => 'Me', 'password' => 'A-long-passw0rd!', 'password_confirmation' => 'A-long-passw0rd!'];
+
+test('the first visit leads to registration', function () {
+    $this->get(route('login'))->assertRedirect(route('register'));
+    $this->get(route('register'))->assertOk();
 });
 
-test('registration screen can be rendered', function () {
-    $response = $this->get(route('register'));
-
-    $response->assertOk();
-});
-
-test('new users can register', function () {
-    $response = $this->post(route('register.store'), [
-        'name' => 'Test User',
-        'email' => 'test@example.com',
-        'password' => 'password',
-        'password_confirmation' => 'password',
-    ]);
-
+test('the owner can register and log in again', function () use ($account) {
+    $this->post(route('register.store'), $account)->assertRedirect(route('dashboard'));
     $this->assertAuthenticated();
-    $response->assertRedirect(route('dashboard', absolute: false));
+
+    $this->post(route('logout'));
+    $this->post(route('login.store'), ['username' => 'me', 'password' => $account['password']]);
+    $this->assertAuthenticated();
+});
+
+test('registration closes once an account exists', function () use ($account) {
+    User::factory()->create();
+
+    $this->get(route('register'))->assertRedirect(route('login'));
+    $this->post(route('register.store'), $account)->assertForbidden();
+
+    expect(User::count())->toBe(1);
 });

@@ -1,0 +1,220 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type {
+    Answer,
+    Item,
+    Mode,
+    Model,
+    Usage,
+} from '@/components/agent/types';
+import { api } from '@/lib/api';
+import { token as tokenRoute } from '@/routes/agent';
+
+type State = {
+    running: boolean;
+    mode: Mode;
+    model: string;
+    effort: string;
+    answering: string | null;
+    models: Model[];
+};
+
+type Message = {
+    event: string;
+    payload: State & {
+        chatId: string;
+        type?: 'item' | 'delta' | 'state' | 'usage';
+        usage?: Usage;
+        item?: Item;
+        items?: Item[];
+        id?: string;
+        text?: string;
+        message?: string;
+    };
+};
+
+const RETRY_DELAY = 2000;
+const INITIAL: State = {
+    running: false,
+    mode: 'default',
+    model: '',
+    effort: '',
+    answering: null,
+    models: [],
+};
+
+const upsert = (items: Item[], item: Item) =>
+    items.some(({ id }) => id === item.id)
+        ? items.map((other) => (other.id === item.id ? item : other))
+        : [...items, item];
+
+/** Follows one conversation over the socket, reconnecting when needed. */
+export function useAgent(project: [number, string], chatId: string) {
+    const [environment, name] = project;
+    const [items, setItems] = useState<Item[]>([]);
+    const [state, setState] = useState<State>(INITIAL);
+    const [usage, setUsage] = useState<Usage | null>(null);
+    const [ready, setReady] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const socket = useRef<WebSocket>(null);
+    const wanted = useRef({
+        mode: INITIAL.mode,
+        model: INITIAL.model,
+        effort: INITIAL.effort,
+    });
+
+    const send = useCallback(
+        (event: string, payload: object = {}) => {
+            if (socket.current?.readyState === WebSocket.OPEN) {
+                socket.current.send(
+                    JSON.stringify({ event, payload: { chatId, ...payload } }),
+                );
+            }
+        },
+        [chatId],
+    );
+
+    useEffect(() => {
+        let retry: number | undefined;
+        let finished = false;
+
+        const connect = async () => {
+            let token: string;
+
+            try {
+                token = await api<string>(tokenRoute([environment, name]));
+            } catch (reason) {
+                if (!finished) {
+                    setError((reason as Error).message);
+                    retry = window.setTimeout(
+                        () => void connect(),
+                        RETRY_DELAY * 5,
+                    );
+                }
+
+                return;
+            }
+
+            if (finished) {
+                return;
+            }
+
+            const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
+            const connection = new WebSocket(
+                `${scheme}://${window.location.host}/terminal/ws?token=${token}`,
+            );
+            socket.current = connection;
+            connection.onopen = () => send('agent:attach');
+
+            connection.onmessage = ({ data }) => {
+                const { event, payload } = JSON.parse(String(data)) as Message;
+
+                if (finished || payload.chatId !== chatId) {
+                    return;
+                }
+
+                const { running, mode, model, effort, answering, models } =
+                    payload;
+                const next = {
+                    running,
+                    mode,
+                    model,
+                    effort: effort ?? '',
+                    answering: answering ?? null,
+                    models: models ?? [],
+                };
+
+                if (event === 'agent:snapshot') {
+                    setItems(payload.items!);
+                    setState(next);
+                    setUsage(payload.usage ?? null);
+                    setError(null);
+                    setReady(true);
+
+                    // A new process starts with the defaults, so hand it the choices made before.
+                    if (payload.items!.length === 0) {
+                        const choices = wanted.current;
+
+                        if (choices.mode !== mode) {
+                            send('agent:mode', { mode: choices.mode });
+                        }
+
+                        if (choices.model !== model) {
+                            send('agent:model', { model: choices.model });
+                        }
+
+                        if (choices.effort !== effort) {
+                            send('agent:effort', { effort: choices.effort });
+                        }
+                    }
+                } else if (event === 'agent:error') {
+                    setError(payload.message ?? 'The agent failed.');
+                } else if (payload.type === 'item') {
+                    setItems((list) => upsert(list, payload.item!));
+                } else if (payload.type === 'delta') {
+                    setItems((list) =>
+                        list.map((item) =>
+                            item.id === payload.id
+                                ? { ...item, text: item.text + payload.text! }
+                                : item,
+                        ),
+                    );
+                } else if (payload.type === 'usage') {
+                    setUsage(payload.usage!);
+                } else {
+                    setState(next);
+                }
+            };
+
+            connection.onclose = () => {
+                if (!finished) {
+                    setReady(false);
+                    retry = window.setTimeout(
+                        () => void connect(),
+                        RETRY_DELAY,
+                    );
+                }
+            };
+        };
+
+        setItems([]);
+        setReady(false);
+        setError(null);
+        setState((current) => ({
+            ...current,
+            running: false,
+            answering: null,
+        }));
+        setUsage((current) => current && { ...current, context: null });
+        void connect();
+
+        return () => {
+            finished = true;
+            window.clearTimeout(retry);
+            socket.current?.close();
+        };
+    }, [environment, name, chatId, send]);
+
+    return {
+        items,
+        ...state,
+        usage,
+        ready,
+        error,
+        submit: (text: string) => send('agent:send', { text }),
+        stop: () => send('agent:interrupt'),
+        setMode: (mode: Mode) => {
+            wanted.current.mode = mode;
+            send('agent:mode', { mode });
+        },
+        setModel: (model: string) => {
+            wanted.current.model = model;
+            send('agent:model', { model });
+        },
+        setEffort: (effort: string) => {
+            wanted.current.effort = effort;
+            send('agent:effort', { effort });
+        },
+        answer: (requestId: string, answer: Answer) =>
+            send('agent:answer', { requestId, ...answer }),
+    };
+}
