@@ -2,11 +2,12 @@ import { Form, router, usePage } from '@inertiajs/react';
 import { useState } from 'react';
 import Field from '@/components/field';
 import InputError from '@/components/input-error';
-import Group from '@/components/settings/group';
+import Section from '@/components/section';
 import Switch from '@/components/switch';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { currentPosition } from '@/lib/geolocation';
+import type { Position } from '@/lib/geolocation';
 import { ips as updateIps, location as updateLocation } from '@/routes/access';
 
 export type AccessProps = {
@@ -19,16 +20,31 @@ function IpRules({ ips, currentIp }: Omit<AccessProps, 'location'>) {
     const [text, setText] = useState(ips.join('\n'));
 
     return (
-        <Form
-            {...updateIps.form()}
-            options={{ preserveScroll: true }}
-            className="space-y-4"
-        >
+        <Form {...updateIps.form()} options={{ preserveScroll: true }}>
             {({ processing, errors }) => (
-                <>
+                <Section
+                    title="IP addresses"
+                    description="Only these addresses can open OwnShell"
+                    footer={
+                        <>
+                            <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() =>
+                                    setText(
+                                        `${text.trim()}\n${currentIp}`.trim(),
+                                    )
+                                }
+                            >
+                                Add mine
+                            </Button>
+                            <Button disabled={processing}>Save</Button>
+                        </>
+                    }
+                >
                     <Field
                         id="ips"
-                        label="Allowed IP addresses"
+                        label="Allowed addresses"
                         error={errors.ips}
                     >
                         <textarea
@@ -38,26 +54,14 @@ function IpRules({ ips, currentIp }: Omit<AccessProps, 'location'>) {
                             value={text}
                             onChange={(event) => setText(event.target.value)}
                             placeholder="Empty means every address is allowed"
-                            className="rounded-md border bg-transparent px-3 py-2 font-mono text-sm shadow-xs"
+                            className="rounded-md border border-input bg-transparent px-3 py-2 font-mono text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-[3px] focus-visible:ring-ring/50"
                         />
+                        <p className="text-xs text-muted-foreground">
+                            One address or range per line, such as
+                            203.0.113.0/24. Your address is {currentIp}.
+                        </p>
                     </Field>
-                    <p className="text-sm text-muted-foreground">
-                        One address or range per line, such as 203.0.113.0/24.
-                        Your address is {currentIp}.
-                    </p>
-                    <div className="flex gap-2">
-                        <Button disabled={processing}>Save addresses</Button>
-                        <Button
-                            type="button"
-                            variant="outline"
-                            onClick={() =>
-                                setText(`${text.trim()}\n${currentIp}`.trim())
-                            }
-                        >
-                            Add mine
-                        </Button>
-                    </div>
-                </>
+                </Section>
             )}
         </Form>
     );
@@ -74,7 +78,7 @@ function LocationRule({ location }: Pick<AccessProps, 'location'>) {
     const [problem, setProblem] = useState<string>();
     const [busy, setBusy] = useState(false);
 
-    const locate = async (use: (position: object) => void) => {
+    const locate = async (use: (position: Position) => void) => {
         setBusy(true);
         setProblem(undefined);
 
@@ -105,21 +109,42 @@ function LocationRule({ location }: Pick<AccessProps, 'location'>) {
     };
 
     return (
-        <div className="space-y-4">
-            <div className="flex items-center justify-between gap-4">
-                <div>
-                    <p className="font-medium">Check location</p>
-                    <p className="text-sm text-muted-foreground">
-                        Ask for the browser&apos;s location after each login.
-                    </p>
-                </div>
+        <Section
+            title="Location"
+            description="Check the browser's location after each login"
+            action={
                 <Switch
                     checked={enabled}
                     label="Check location"
                     onChange={setEnabled}
                 />
-            </div>
-
+            }
+            footer={
+                (enabled || location) && (
+                    <>
+                        {enabled && (
+                            <Button
+                                variant="outline"
+                                disabled={busy}
+                                onClick={() =>
+                                    locate((position) => {
+                                        setLatitude(String(position.latitude));
+                                        setLongitude(
+                                            String(position.longitude),
+                                        );
+                                    })
+                                }
+                            >
+                                Use my location
+                            </Button>
+                        )}
+                        <Button onClick={save} disabled={busy}>
+                            Save
+                        </Button>
+                    </>
+                )
+            }
+        >
             {enabled && (
                 <>
                     <Field id="latitude" label="Latitude">
@@ -150,65 +175,30 @@ function LocationRule({ location }: Pick<AccessProps, 'location'>) {
                             onChange={(event) => setRadius(event.target.value)}
                         />
                     </Field>
-                    <p className="text-sm text-muted-foreground">
+                    <p className="text-xs text-muted-foreground">
                         A browser location can be faked, so use this together
                         with two-factor login. Computers without GPS can be off
                         by several kilometres.
                     </p>
+                    <InputError
+                        message={
+                            problem ??
+                            errors.latitude ??
+                            errors.longitude ??
+                            errors.radius
+                        }
+                    />
                 </>
             )}
-
-            <InputError
-                message={
-                    problem ??
-                    errors.latitude ??
-                    errors.longitude ??
-                    errors.radius
-                }
-            />
-
-            <div className="flex gap-2">
-                <Button onClick={save} disabled={busy}>
-                    Save location
-                </Button>
-                {enabled && (
-                    <Button
-                        variant="outline"
-                        disabled={busy}
-                        onClick={() =>
-                            locate((position) => {
-                                const current = position as {
-                                    latitude: number;
-                                    longitude: number;
-                                };
-                                setLatitude(String(current.latitude));
-                                setLongitude(String(current.longitude));
-                            })
-                        }
-                    >
-                        Use my location
-                    </Button>
-                )}
-            </div>
-        </div>
+        </Section>
     );
 }
 
 export default function Access({ ips, currentIp, location }: AccessProps) {
     return (
         <>
-            <Group
-                title="IP addresses"
-                description="Only these addresses can open OwnShell"
-            >
-                <IpRules ips={ips} currentIp={currentIp} />
-            </Group>
-            <Group
-                title="Location"
-                description="Only allow logins from one area"
-            >
-                <LocationRule location={location} />
-            </Group>
+            <IpRules ips={ips} currentIp={currentIp} />
+            <LocationRule location={location} />
         </>
     );
 }

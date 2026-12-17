@@ -1,7 +1,6 @@
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
-import Section from '@/components/section';
 import BasePage from '@/layouts/page/base-page';
 import type { BasePageProps } from '@/layouts/page/base-page';
 import { cn } from '@/lib/utils';
@@ -9,7 +8,6 @@ import { cn } from '@/lib/utils';
 export type Tab = {
     id: string;
     title: string;
-    description: string;
     icon: LucideIcon;
     content: ReactNode;
 };
@@ -56,10 +54,11 @@ export default function TabbedPage({ tabs, ...page }: Props) {
                     ))}
                 </nav>
 
-                <div className="min-w-0 flex-1">
-                    <Section key={active.id} {...active}>
-                        {active.content}
-                    </Section>
+                <div
+                    key={active.id}
+                    className="min-w-0 flex-1 animate-in space-y-6 fade-in slide-in-from-bottom-2"
+                >
+                    {active.content}
                 </div>
             </div>
         </BasePage>

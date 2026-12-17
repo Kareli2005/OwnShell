@@ -1,8 +1,9 @@
 import { Form, Link } from '@inertiajs/react';
-import { ShieldCheck } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import Section from '@/components/section';
 import TwoFactorRecoveryCodes from '@/components/two-factor-recovery-codes';
 import TwoFactorSetupModal from '@/components/two-factor-setup-modal';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useTwoFactorAuth } from '@/hooks/use-two-factor-auth';
 import { security } from '@/routes/settings';
@@ -39,80 +40,46 @@ export default function ManageTwoFactor({
         prevTwoFactorEnabled.current = twoFactorEnabled;
     }, [twoFactorEnabled, clearTwoFactorAuthData]);
 
-    if (!passwordConfirmed) {
-        return (
-            <div className="space-y-4">
-                <p className="text-sm">
-                    Two-factor login is {twoFactorEnabled ? 'on' : 'off'}.
-                </p>
-                <Button asChild>
-                    <Link href={security()}>
-                        <ShieldCheck />
-                        Confirm password to change it
-                    </Link>
+    const primary = !passwordConfirmed ? (
+        <Button asChild>
+            <Link href={security()}>Confirm password to change</Link>
+        </Button>
+    ) : twoFactorEnabled ? (
+        <Form {...disable.form()}>
+            {({ processing }) => (
+                <Button variant="destructive" disabled={processing}>
+                    Turn off
                 </Button>
-            </div>
-        );
-    }
+            )}
+        </Form>
+    ) : hasSetupData ? (
+        <Button onClick={() => setShowSetupModal(true)}>Continue setup</Button>
+    ) : (
+        <Form {...enable.form()} onSuccess={() => setShowSetupModal(true)}>
+            {({ processing }) => <Button disabled={processing}>Turn on</Button>}
+        </Form>
+    );
 
     return (
-        <div className="space-y-6">
-            {twoFactorEnabled ? (
-                <div className="flex flex-col items-start justify-start space-y-4">
-                    <p className="text-sm text-muted-foreground">
-                        You will be prompted for a secure, random pin during
-                        login, which you can retrieve from the TOTP-supported
-                        application on your phone.
-                    </p>
-
-                    <div className="relative inline">
-                        <Form {...disable.form()}>
-                            {({ processing }) => (
-                                <Button
-                                    variant="destructive"
-                                    type="submit"
-                                    disabled={processing}
-                                >
-                                    Disable 2FA
-                                </Button>
-                            )}
-                        </Form>
-                    </div>
-
+        <>
+            <Section
+                title="Two-factor login"
+                description="Ask for a Google Authenticator code at every login"
+                action={
+                    <Badge variant={twoFactorEnabled ? 'default' : 'secondary'}>
+                        {twoFactorEnabled ? 'On' : 'Off'}
+                    </Badge>
+                }
+                footer={primary}
+            >
+                {passwordConfirmed && twoFactorEnabled && (
                     <TwoFactorRecoveryCodes
                         recoveryCodesList={recoveryCodesList}
                         fetchRecoveryCodes={fetchRecoveryCodes}
                         errors={errors}
                     />
-                </div>
-            ) : (
-                <div className="flex flex-col items-start justify-start space-y-4">
-                    <p className="text-sm text-muted-foreground">
-                        Use Google Authenticator, or a similar app, to get a
-                        code that you enter at every login.
-                    </p>
-
-                    <div>
-                        {hasSetupData ? (
-                            <Button onClick={() => setShowSetupModal(true)}>
-                                <ShieldCheck />
-                                Continue setup
-                            </Button>
-                        ) : (
-                            <Form
-                                {...enable.form()}
-                                onSuccess={() => setShowSetupModal(true)}
-                            >
-                                {({ processing }) => (
-                                    <Button type="submit" disabled={processing}>
-                                        Enable 2FA
-                                    </Button>
-                                )}
-                            </Form>
-                        )}
-                    </div>
-                </div>
-            )}
+                )}
+            </Section>
 
             <TwoFactorSetupModal
                 isOpen={showSetupModal}
@@ -125,6 +92,6 @@ export default function ManageTwoFactor({
                 fetchSetupData={fetchSetupData}
                 errors={errors}
             />
-        </div>
+        </>
     );
 }

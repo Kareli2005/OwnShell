@@ -1,5 +1,6 @@
 import { Palette, ShieldCheck, ToggleRight, UserRound } from 'lucide-react';
 import AppearanceTabs from '@/components/appearance-tabs';
+import Section from '@/components/section';
 import Account from '@/components/settings/account';
 import type { AccountProps } from '@/components/settings/account';
 import Authentication from '@/components/settings/authentication';
@@ -28,7 +29,6 @@ export default function Settings({
                 {
                     id: 'authentication',
                     title: 'Authentication',
-                    description: 'How you log in, and from where',
                     icon: ShieldCheck,
                     content: (
                         <Authentication twoFactor={twoFactor} access={access} />
@@ -37,23 +37,26 @@ export default function Settings({
                 {
                     id: 'features',
                     title: 'Features',
-                    description: 'Turn parts of OwnShell on or off',
                     icon: ToggleRight,
                     content: <Features features={features} />,
                 },
                 {
                     id: 'account',
                     title: 'Account',
-                    description: 'Your name, username and password',
                     icon: UserRound,
                     content: <Account {...account} />,
                 },
                 {
                     id: 'appearance',
                     title: 'Appearance',
-                    description: 'How OwnShell looks in this browser',
                     icon: Palette,
-                    content: <AppearanceTabs />,
+                    content: (
+                        <Section
+                            title="Theme"
+                            description="Applies to this browser only"
+                            action={<AppearanceTabs />}
+                        />
+                    ),
                 },
             ]}
         />

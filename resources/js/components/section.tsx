@@ -1,37 +1,39 @@
-import type { LucideIcon } from 'lucide-react';
-import type { PropsWithChildren } from 'react';
+import type { PropsWithChildren, ReactNode } from 'react';
 
 type Props = PropsWithChildren<{
-    id: string;
-    icon: LucideIcon;
     title: string;
-    description: string;
+    description?: string;
+    action?: ReactNode;
+    footer?: ReactNode;
 }>;
 
+/** A card with a title, an optional control beside it and a footer for buttons. */
 export default function Section({
-    id,
-    icon: Icon,
     title,
     description,
+    action,
+    footer,
     children,
 }: Props) {
     return (
-        <section
-            id={id}
-            className="animate-in scroll-mt-4 overflow-hidden rounded-xl border bg-card shadow-xs fade-in slide-in-from-bottom-2"
-        >
-            <header className="flex items-center gap-3 border-b px-6 py-4">
-                <span className="rounded-lg bg-muted p-2">
-                    <Icon className="size-4" />
-                </span>
-                <div>
-                    <h2 className="font-medium">{title}</h2>
-                    <p className="text-sm text-muted-foreground">
-                        {description}
-                    </p>
+        <section className="overflow-hidden rounded-xl border bg-card shadow-xs">
+            <header className="flex flex-wrap items-center justify-between gap-4 p-6">
+                <div className="space-y-1">
+                    <h3 className="leading-none font-semibold">{title}</h3>
+                    {description && (
+                        <p className="text-sm text-muted-foreground">
+                            {description}
+                        </p>
+                    )}
                 </div>
+                {action}
             </header>
-            <div className="p-6">{children}</div>
+            {children && <div className="space-y-4 px-6 pb-6">{children}</div>}
+            {footer && (
+                <footer className="flex flex-wrap justify-end gap-2 border-t bg-muted/40 px-6 py-3">
+                    {footer}
+                </footer>
+            )}
         </section>
     );
 }

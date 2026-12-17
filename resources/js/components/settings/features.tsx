@@ -1,4 +1,5 @@
 import { router } from '@inertiajs/react';
+import Section from '@/components/section';
 import Switch from '@/components/switch';
 import { features as update } from '@/routes/settings';
 
@@ -10,32 +11,24 @@ export type Feature = {
 };
 
 export default function Features({ features }: { features: Feature[] }) {
-    return (
-        <ul className="space-y-6">
-            {features.map((feature) => (
-                <li
-                    key={feature.key}
-                    className="flex items-center justify-between gap-4"
-                >
-                    <div>
-                        <p className="font-medium">{feature.name}</p>
-                        <p className="text-sm text-muted-foreground">
-                            {feature.description}
-                        </p>
-                    </div>
-                    <Switch
-                        checked={feature.enabled}
-                        label={feature.name}
-                        onChange={(enabled) =>
-                            router.put(
-                                update(feature.key).url,
-                                { enabled },
-                                { preserveScroll: true },
-                            )
-                        }
-                    />
-                </li>
-            ))}
-        </ul>
-    );
+    return features.map((feature) => (
+        <Section
+            key={feature.key}
+            title={feature.name}
+            description={feature.description}
+            action={
+                <Switch
+                    checked={feature.enabled}
+                    label={feature.name}
+                    onChange={(enabled) =>
+                        router.put(
+                            update(feature.key).url,
+                            { enabled },
+                            { preserveScroll: true },
+                        )
+                    }
+                />
+            }
+        />
+    ));
 }
