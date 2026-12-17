@@ -20,6 +20,7 @@ import Steps from '@/components/agent/steps';
 import type { Item, Session } from '@/components/agent/types';
 import UsagePanel from '@/components/agent/usage-panel';
 import { useAgent } from '@/components/agent/use-agent';
+import SlidePanel from '@/components/slide-panel';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
 import { Button } from '@/components/ui/button';
@@ -227,6 +228,12 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const lastRow = rows.findLastIndex(([{ kind }]) => kind !== 'permission');
 
     const context = chat.usage?.context;
+    const chosen = chat.models.find(({ value }) => value === chat.model);
+    const model = chosen
+        ? modelName(chat.models, chosen.resolved)
+        : chat.answering
+          ? modelName(chat.models, chat.answering)
+          : '';
     const tightest = Math.max(
         0,
         ...(chat.usage?.limits ?? []).map(({ percent }) => percent),
@@ -274,6 +281,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 >
                     <Gauge />
                     <span className="hidden tabular-nums sm:inline">
+                        {model && `${model} · `}
                         {context
                             ? `Context ${Math.round(context.percent)}%`
                             : 'Usage'}
@@ -289,8 +297,14 @@ export default function Agent({ projectName: name, environment, path }: Props) {
             </header>
 
             <div className="relative flex min-h-0 flex-1">
-                {sidebar ? (
-                    <aside className="absolute inset-y-0 left-0 z-20 flex w-64 shrink-0 flex-col border-r bg-sidebar md:static">
+                <SlidePanel
+                    open={sidebar}
+                    side="left"
+                    size="16rem"
+                    keep
+                    className="max-md:absolute max-md:inset-y-0 max-md:left-0 max-md:z-20"
+                >
+                    <aside className="flex h-full flex-col border-r bg-sidebar">
                         <div className="flex items-center gap-1 border-b py-1 pr-2 pl-3 text-sm">
                             <span className="flex-1 font-medium">Chats</span>
                             <Button
@@ -320,8 +334,9 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             onOpen={open}
                         />
                     </aside>
-                ) : (
-                    <div className="flex w-10 shrink-0 flex-col items-center gap-1 border-r py-1">
+                </SlidePanel>
+                <SlidePanel open={!sidebar} side="left" size="2.5rem">
+                    <div className="flex h-full flex-col items-center gap-1 border-r py-1">
                         <Button
                             size="icon"
                             variant="ghost"
@@ -343,11 +358,11 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             <Plus />
                         </Button>
                     </div>
-                )}
+                </SlidePanel>
 
                 <main className="flex min-w-0 flex-1 flex-col">
                     {rows.length === 0 ? (
-                        <div className="flex flex-1 flex-col items-center justify-center gap-6 overflow-y-auto px-4 pb-28">
+                        <div className="flex flex-1 animate-in flex-col items-center justify-center gap-6 overflow-y-auto px-4 pb-28 fade-in-0">
                             <div className="flex flex-col items-center gap-4 text-center">
                                 <AppLogoIcon className="size-10" />
                                 <h1 className="text-xl font-semibold tracking-tight">
@@ -385,7 +400,10 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             >
                                 <div className="mx-auto max-w-3xl space-y-4 pb-10">
                                     {rows.map((items, index) => (
-                                        <div key={items[0].id}>
+                                        <div
+                                            key={items[0].id}
+                                            className="animate-in fade-in-0 slide-in-from-bottom-2"
+                                        >
                                             {row(items, index === lastRow)}
                                         </div>
                                     ))}
@@ -401,36 +419,39 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                                 </div>
                             </div>
                             <div className="relative px-4 pb-4">
-                                {away && (
-                                    <Button
-                                        size="icon"
-                                        variant="outline"
-                                        className="absolute -top-12 left-1/2 size-8 -translate-x-1/2"
-                                        aria-label="Go to the latest message"
-                                        onClick={toBottom}
-                                    >
-                                        <ArrowDown />
-                                    </Button>
-                                )}
+                                <Button
+                                    size="icon"
+                                    variant="outline"
+                                    inert={!away}
+                                    className={cn(
+                                        'absolute -top-12 left-1/2 size-8 -translate-x-1/2 transition-[opacity,translate]',
+                                        !away && 'translate-y-2 opacity-0',
+                                    )}
+                                    aria-label="Go to the latest message"
+                                    onClick={toBottom}
+                                >
+                                    <ArrowDown />
+                                </Button>
                                 {composer}
                             </div>
                         </>
                     )}
                 </main>
 
-                {details && (
-                    <aside className="absolute inset-y-0 right-0 z-10 w-72 shrink-0 overflow-y-auto border-l bg-background p-3 xl:static">
+                <SlidePanel
+                    open={details}
+                    side="right"
+                    size="18rem"
+                    className="max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10"
+                >
+                    <aside className="h-full overflow-y-auto border-l bg-background p-3">
                         <UsagePanel
                             usage={chat.usage}
                             ready={chat.ready}
-                            model={
-                                chat.answering
-                                    ? modelName(chat.models, chat.answering)
-                                    : ''
-                            }
+                            model={model}
                         />
                     </aside>
-                )}
+                </SlidePanel>
             </div>
         </div>
     );

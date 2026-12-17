@@ -8,8 +8,11 @@ import ShortcutsDialog from '@/components/ide/shortcuts-dialog';
 import { useEditor } from '@/components/ide/use-editor';
 import { useResize } from '@/components/ide/use-resize';
 import { useShortcuts } from '@/components/ide/use-shortcuts';
+import Reveal from '@/components/reveal';
+import SlidePanel from '@/components/slide-panel';
 import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
+import { usePresence } from '@/hooks/use-presence';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
 import { show } from '@/routes/projects';
@@ -30,6 +33,7 @@ export default function Ide({
     const [terminal, setTerminal] = useState(true);
     const [files, setFiles] = useState(true);
     const [finding, setFinding] = useState(false);
+    const quickOpen = usePresence(finding);
     const [revision, setRevision] = useState(0);
     const unsaved = editor.hasUnsaved();
     const sidebar = useResize('ide.sidebar', 256, [200, 600], (e) => e.clientX);
@@ -135,8 +139,8 @@ export default function Ide({
             </header>
 
             <div className="flex min-h-0 flex-1">
-                {!files && (
-                    <div className="flex w-10 shrink-0 flex-col items-center gap-1 border-r py-1">
+                <SlidePanel open={!files} side="left" size="2.5rem">
+                    <div className="flex h-full flex-col items-center gap-1 border-r py-1">
                         <Button
                             size="icon"
                             variant="ghost"
@@ -158,36 +162,37 @@ export default function Ide({
                             <Search />
                         </Button>
                     </div>
-                )}
+                </SlidePanel>
 
-                <aside
-                    className={cn(
-                        'relative shrink-0 border-r',
-                        !files && 'hidden',
-                    )}
-                    style={{ width: sidebar.value }}
+                <SlidePanel
+                    open={files}
+                    side="left"
+                    size={`${sidebar.value}px`}
+                    keep
                 >
-                    <FileTree
-                        project={project}
-                        onFind={() => setFinding(true)}
-                        onHide={() => setFiles(false)}
-                        active={editor.active}
-                        revision={revision}
-                        onChange={() => setRevision((value) => value + 1)}
-                        onOpen={(path) => void editor.open(path)}
-                        canRename={(path) =>
-                            !editor.hasUnsaved(path) ||
-                            window.confirm('Unsaved changes will be lost.')
-                        }
-                        onGone={editor.forget}
-                    />
-                    <div
-                        role="separator"
-                        aria-orientation="vertical"
-                        className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize hover:bg-primary/20"
-                        onPointerDown={sidebar.onPointerDown}
-                    />
-                </aside>
+                    <aside className="h-full border-r">
+                        <FileTree
+                            project={project}
+                            onFind={() => setFinding(true)}
+                            onHide={() => setFiles(false)}
+                            active={editor.active}
+                            revision={revision}
+                            onChange={() => setRevision((value) => value + 1)}
+                            onOpen={(path) => void editor.open(path)}
+                            canRename={(path) =>
+                                !editor.hasUnsaved(path) ||
+                                window.confirm('Unsaved changes will be lost.')
+                            }
+                            onGone={editor.forget}
+                        />
+                        <div
+                            role="separator"
+                            aria-orientation="vertical"
+                            className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize hover:bg-primary/20"
+                            onPointerDown={sidebar.onPointerDown}
+                        />
+                    </aside>
+                </SlidePanel>
 
                 <main className="flex min-w-0 flex-1 flex-col">
                     <div
@@ -218,7 +223,7 @@ export default function Ide({
                                     event.button === 1 && editor.close(path)
                                 }
                                 className={cn(
-                                    'flex items-center gap-1 border-r pr-1',
+                                    'flex animate-in items-center gap-1 border-r pr-1 transition-colors fade-in-0',
                                     editor.active === path
                                         ? 'bg-muted'
                                         : 'text-muted-foreground',
@@ -248,7 +253,7 @@ export default function Ide({
                         ))}
                     </div>
 
-                    {editor.conflict && (
+                    <Reveal open={Boolean(editor.conflict)}>
                         <div className="flex flex-wrap items-center gap-2 border-b bg-muted px-3 py-2 text-sm">
                             <span className="flex-1">
                                 This file changed on disk since you opened it.
@@ -268,7 +273,7 @@ export default function Ide({
                                 Overwrite
                             </Button>
                         </div>
-                    )}
+                    </Reveal>
 
                     <div className="relative min-h-0 flex-1">
                         <div
@@ -276,35 +281,39 @@ export default function Ide({
                             className="absolute inset-0"
                         />
                         {!editor.active && (
-                            <p className="absolute inset-0 flex items-center justify-center text-sm text-muted-foreground">
+                            <p className="absolute inset-0 flex animate-in items-center justify-center text-sm text-muted-foreground fade-in-0">
                                 Choose a file to edit.
                             </p>
                         )}
                     </div>
 
-                    {terminalEnabled && terminal && (
-                        <div
-                            className="relative max-h-[75%] shrink-0 border-t"
-                            style={{ height: dock.value }}
+                    {terminalEnabled && (
+                        <SlidePanel
+                            open={terminal}
+                            side="bottom"
+                            size={`min(${dock.value}px, 75dvh)`}
                         >
-                            <div
-                                role="separator"
-                                aria-orientation="horizontal"
-                                className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize hover:bg-primary/20"
-                                onPointerDown={dock.onPointerDown}
-                            />
-                            <TerminalPanel
-                                environment={environment.id}
-                                project={name}
-                                fill
-                            />
-                        </div>
+                            <div className="h-full border-t">
+                                <div
+                                    role="separator"
+                                    aria-orientation="horizontal"
+                                    className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize hover:bg-primary/20"
+                                    onPointerDown={dock.onPointerDown}
+                                />
+                                <TerminalPanel
+                                    environment={environment.id}
+                                    project={name}
+                                    fill
+                                />
+                            </div>
+                        </SlidePanel>
                     )}
                 </main>
             </div>
 
-            {finding && (
+            {quickOpen.present && (
                 <QuickOpen
+                    open={finding}
                     project={project}
                     onClose={() => setFinding(false)}
                     onOpen={(path) => void editor.open(path)}

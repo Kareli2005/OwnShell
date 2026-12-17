@@ -1,4 +1,5 @@
 import { ChevronRight, CircleAlert, LoaderCircle } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { kindOf, subject, summary } from '@/components/agent/describe';
 import ToolDetails from '@/components/agent/tool-details';
 import type { Item } from '@/components/agent/types';
@@ -11,9 +12,23 @@ import {
 type Props = { items: Item[]; root: string; running: boolean };
 
 const trigger =
-    'group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-muted-foreground hover:bg-muted hover:text-foreground';
+    'group flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-muted-foreground transition-colors hover:bg-muted hover:text-foreground';
 const chevron =
     'size-4 shrink-0 transition-transform group-data-[state=open]:rotate-90';
+
+function Fold({
+    className,
+    children,
+}: {
+    className: string;
+    children: ReactNode;
+}) {
+    return (
+        <CollapsibleContent className="overflow-hidden data-[state=closed]:animate-collapsible-up data-[state=open]:animate-collapsible-down">
+            <div className={className}>{children}</div>
+        </CollapsibleContent>
+    );
+}
 
 function Step({
     item,
@@ -44,14 +59,14 @@ function Step({
                 </span>
                 <ChevronRight className={`ml-auto ${chevron}`} />
             </CollapsibleTrigger>
-            <CollapsibleContent className="space-y-2 py-2 pr-2 pl-8">
+            <Fold className="space-y-2 py-2 pr-2 pl-8">
                 <ToolDetails item={item} root={root} />
                 {item.result && !quiet && (
                     <pre className="max-h-64 overflow-auto rounded-lg bg-muted px-3 py-2 font-mono text-xs leading-5 break-words whitespace-pre-wrap">
                         {item.result}
                     </pre>
                 )}
-            </CollapsibleContent>
+            </Fold>
         </Collapsible>
     );
 }
@@ -75,9 +90,7 @@ export default function Steps({ items, root, running }: Props) {
                     <CircleAlert className="size-4 shrink-0 text-destructive-foreground" />
                 )}
             </CollapsibleTrigger>
-            <CollapsibleContent className="ml-4 border-l pl-2">
-                {list}
-            </CollapsibleContent>
+            <Fold className="ml-4 border-l pl-2">{list}</Fold>
         </Collapsible>
     );
 }

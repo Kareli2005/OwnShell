@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent } from 'react';
 import {
     Dialog,
@@ -29,18 +29,20 @@ const matches = (path: string, query: string) => {
 };
 
 type Props = {
+    open: boolean;
     project: [number, string];
     onClose: () => void;
     onOpen: (path: string) => void;
 };
 
 /** Finds a file of the project by parts of its path. */
-export default function QuickOpen({ project, onClose, onOpen }: Props) {
+export default function QuickOpen({ open, project, onClose, onOpen }: Props) {
     const [files, setFiles] = useState<string[]>();
     const [error, setError] = useState<string>();
     const [query, setQuery] = useState('');
     const [selected, setSelected] = useState(0);
     const [environment, name] = project;
+    const chosen = useRef(false);
 
     useEffect(() => {
         api<string[]>(all([environment, name])).then(
@@ -61,6 +63,7 @@ export default function QuickOpen({ project, onClose, onOpen }: Props) {
         .slice(0, SHOWN);
 
     const choose = (path: string) => {
+        chosen.current = true;
         onClose();
         onOpen(path);
     };
@@ -77,8 +80,13 @@ export default function QuickOpen({ project, onClose, onOpen }: Props) {
     };
 
     return (
-        <Dialog open onOpenChange={(open) => !open && onClose()}>
-            <DialogContent className="top-24 translate-y-0 gap-2 p-3 sm:max-w-xl">
+        <Dialog open={open} onOpenChange={(shown) => !shown && onClose()}>
+            <DialogContent
+                className="top-24 translate-y-0 gap-2 p-3 sm:max-w-xl"
+                onCloseAutoFocus={(event) =>
+                    chosen.current && event.preventDefault()
+                }
+            >
                 <DialogTitle className="sr-only">Open a file</DialogTitle>
                 <DialogDescription className="sr-only">
                     Type a part of its name
@@ -109,7 +117,7 @@ export default function QuickOpen({ project, onClose, onOpen }: Props) {
                                     }
                                 }}
                                 className={cn(
-                                    'w-full truncate rounded px-2 py-1.5 text-left hover:bg-muted',
+                                    'w-full truncate rounded px-2 py-1.5 text-left transition-colors hover:bg-muted',
                                     index === selected && 'bg-muted',
                                 )}
                                 onClick={() => choose(path)}

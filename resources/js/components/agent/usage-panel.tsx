@@ -1,3 +1,4 @@
+import { Cpu } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Usage } from '@/components/agent/types';
 import { cn } from '@/lib/utils';
@@ -96,6 +97,13 @@ export default function UsagePanel({ usage, ready, model }: Props) {
 
     return (
         <div className="space-y-3">
+            <Section title="Model">
+                <p className="flex items-center gap-2 text-sm">
+                    <Cpu className="size-4 text-muted-foreground" />
+                    {model || 'Loading'}
+                </p>
+            </Section>
+
             <Section title="Context">
                 {context ? (
                     <>
@@ -162,7 +170,6 @@ export default function UsagePanel({ usage, ready, model }: Props) {
 
             <Section title="This chat">
                 <div className="space-y-1">
-                    {model && <Row label="Model" value={model} />}
                     <Row label="Input" value={compact.format(tokens.input)} />
                     <Row
                         label="From cache"

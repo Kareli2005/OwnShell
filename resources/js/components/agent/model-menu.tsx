@@ -78,7 +78,7 @@ export default function ModelMenu({
                     <span className="truncate">
                         {current
                             ? modelName(models, current.resolved)
-                            : 'Model'}
+                            : 'Loading models'}
                         {effort && ` · ${efforts[effort]}`}
                     </span>
                     <ChevronDown className="text-muted-foreground" />

@@ -17,7 +17,9 @@ import { toast } from 'sonner';
 import ConfirmDelete from '@/components/confirm-delete';
 import NameDialog from '@/components/ide/name-dialog';
 import { uploadDrop } from '@/components/ide/upload';
+import Reveal from '@/components/reveal';
 import { Button } from '@/components/ui/button';
+import { usePresence } from '@/hooks/use-presence';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { destroy, index, rename, store } from '@/routes/ide/files';
@@ -97,6 +99,7 @@ function Row({
     const { confirmDelete } = usePage<{ confirmDelete: boolean }>().props;
     const path = join(parent, entry.name);
     const open = entry.directory && tree.expanded.has(path);
+    const { present } = usePresence(open);
     const target = entry.directory ? path : parent;
     const Icon = entry.directory ? (open ? FolderOpen : Folder) : File;
 
@@ -127,7 +130,7 @@ function Row({
         <li>
             <div
                 className={cn(
-                    'group flex items-center pr-1 hover:bg-muted',
+                    'group flex items-center pr-1 transition-colors hover:bg-muted',
                     tree.active === path && 'bg-muted',
                     entry.directory && tree.over === path && 'bg-primary/15',
                 )}
@@ -160,7 +163,7 @@ function Row({
                     <Icon className="size-4 shrink-0 text-muted-foreground" />
                     <span className="truncate">{entry.name}</span>
                 </button>
-                <span className="hidden shrink-0 group-focus-within:flex group-hover:flex">
+                <span className="hidden shrink-0 animate-in fade-in-0 group-focus-within:flex group-hover:flex">
                     {entry.directory && (
                         <NewButtons
                             project={tree.project}
@@ -212,16 +215,19 @@ function Row({
                     />
                 </span>
             </div>
-            {open && <Branch {...tree} path={path} depth={depth + 1} />}
+            {present && (
+                <Branch {...tree} open={open} path={path} depth={depth + 1} />
+            )}
         </li>
     );
 }
 
 function Branch({
+    open,
     path,
     depth,
     ...tree
-}: Tree & { path: string; depth: number }) {
+}: Tree & { open: boolean; path: string; depth: number }) {
     const [entries, setEntries] = useState<Entry[]>();
     const [error, setError] = useState<string>();
     const [environment, project] = tree.project;
@@ -250,17 +256,19 @@ function Branch({
     }
 
     return (
-        <ul>
-            {entries?.map((entry) => (
-                <Row
-                    key={entry.name}
-                    {...tree}
-                    entry={entry}
-                    parent={path}
-                    depth={depth}
-                />
-            ))}
-        </ul>
+        <Reveal open={open && entries !== undefined}>
+            <ul>
+                {entries?.map((entry) => (
+                    <Row
+                        key={entry.name}
+                        {...tree}
+                        entry={entry}
+                        parent={path}
+                        depth={depth}
+                    />
+                ))}
+            </ul>
+        </Reveal>
     );
 }
 
@@ -402,7 +410,7 @@ export default function FileTree(
                 onDrop={(event) => drop(event, '')}
                 onDragEnd={() => setOver(undefined)}
             >
-                <Branch {...tree} path="" depth={0} />
+                <Branch {...tree} open path="" depth={0} />
             </div>
         </div>
     );
