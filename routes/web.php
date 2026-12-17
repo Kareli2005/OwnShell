@@ -1,11 +1,23 @@
 <?php
 
 use App\Http\Controllers\EnvironmentController;
+use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProjectController;
+use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\TerminalTokenController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
+
+Route::middleware('guest')->group(function () {
+    Route::get('register', [RegistrationController::class, 'show'])->name('register');
+    Route::post('register', [RegistrationController::class, 'store'])->middleware('throttle:6,1')->name('register.store');
+});
+
+Route::middleware('auth')->group(function () {
+    Route::get('location', [LocationController::class, 'show'])->name('location.show');
+    Route::post('location', [LocationController::class, 'store'])->middleware('throttle:10,1')->name('location.store');
+});
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');

@@ -47,9 +47,3 @@ test('unknown projects and stopped environments get no token', function () {
     $this->postJson(route('terminal.token'), ['environment' => 1, 'project' => '..'])->assertUnprocessable();
     $this->postJson(route('terminal.token'), ['environment' => $this->docker->id, 'project' => 'demo'])->assertConflict();
 });
-
-test('no terminal opens while the password is the default', function () {
-    $this->actingAs(User::firstWhere('username', 'admin'))
-        ->postJson(route('terminal.token'), ['environment' => 1, 'project' => 'demo'])
-        ->assertForbidden();
-});

@@ -1,5 +1,15 @@
-import { Palette, ToggleRight, UserRound } from 'lucide-react';
+import {
+    MapPinCheck,
+    Palette,
+    ShieldCheck,
+    ToggleRight,
+    UserRound,
+} from 'lucide-react';
 import AppearanceTabs from '@/components/appearance-tabs';
+import ManageTwoFactor from '@/components/manage-two-factor';
+import type { TwoFactorProps } from '@/components/manage-two-factor';
+import Access from '@/components/settings/access';
+import type { AccessProps } from '@/components/settings/access';
 import Account from '@/components/settings/account';
 import type { AccountProps } from '@/components/settings/account';
 import Features from '@/components/settings/features';
@@ -10,14 +20,35 @@ import { settings } from '@/routes';
 type Props = {
     account: AccountProps;
     features: Feature[];
+    twoFactor: TwoFactorProps;
+    access: AccessProps;
 };
 
-export default function Settings({ account, features }: Props) {
+export default function Settings({
+    account,
+    features,
+    twoFactor,
+    access,
+}: Props) {
     return (
         <TabbedPage
             title="Settings"
             description="Everything about your workspace in one place"
             tabs={[
+                {
+                    id: 'security',
+                    title: 'Two-factor login',
+                    description: 'Google Authenticator codes at login',
+                    icon: ShieldCheck,
+                    content: <ManageTwoFactor {...twoFactor} />,
+                },
+                {
+                    id: 'access',
+                    title: 'Access',
+                    description: 'Which addresses and places may be used',
+                    icon: MapPinCheck,
+                    content: <Access {...access} />,
+                },
                 {
                     id: 'features',
                     title: 'Features',

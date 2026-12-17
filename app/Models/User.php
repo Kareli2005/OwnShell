@@ -33,10 +33,6 @@ class User extends Authenticatable implements PasskeyUser
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable, PasskeyAuthenticatable, TwoFactorAuthenticatable;
 
-    public const DEFAULT_USERNAME = 'admin';
-
-    public const DEFAULT_PASSWORD = '12345678';
-
     /**
      * Get the attributes that should be cast.
      *

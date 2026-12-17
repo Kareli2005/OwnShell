@@ -2,7 +2,7 @@
 
 ## Owner account
 
-The first migration creates the account `admin` with the password `12345678`. Change it on the Settings page as soon as you log in, especially on a public server.
+The first time you open OwnShell it asks you to register. Do it right after starting it: until an account exists, anyone who opens the site can register.
 
 ## Environment
 
@@ -21,11 +21,16 @@ sudo docker compose restart nginx
 
 ## Settings
 
-Features, account and appearance are all on the Settings page. If you are locked out, this returns to the default username and password:
+Two-factor login, access rules, account, features and appearance are all on the Settings page.
+
+If you are locked out, remove the IP and location rules, or delete the account and register again:
 
 ```bash
+sudo docker compose exec -u dev app php artisan ownshell:reset-access
 sudo docker compose exec -u dev app php artisan ownshell:reset-account
 ```
+
+Nginx trusts Cloudflare to report the visitor's address. Behind another proxy, change the ranges in `docker/nginx.conf.template`.
 
 ## Server service
 
@@ -41,8 +46,6 @@ After updating OwnShell, run:
 sudo docker compose exec -u dev app php artisan migrate --force
 sudo systemctl restart ownshell-terminal
 ```
-
-No terminal opens while the password is still the default.
 
 ## Environments
 

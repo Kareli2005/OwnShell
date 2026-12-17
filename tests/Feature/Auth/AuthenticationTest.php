@@ -4,6 +4,10 @@ use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 
+beforeEach(function () {
+    $this->owner = User::factory()->create(['username' => 'admin', 'password' => '12345678']);
+});
+
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
@@ -28,7 +32,8 @@ test('users with two factor enabled are redirected to two factor challenge', fun
         'confirmPassword' => true,
     ]);
 
-    $user = tap(User::firstWhere('username', 'admin'))->forceFill(User::factory()->withTwoFactor()->raw(['username' => 'admin']));
+    $user = $this->owner;
+    $user->forceFill(User::factory()->withTwoFactor()->raw(['username' => 'admin']))->save();
 
     $response = $this->post(route('login'), [
         'username' => 'admin',
@@ -79,8 +84,4 @@ test('an email address can not be used to log in', function () {
     ]);
 
     $this->assertGuest();
-});
-
-test('registration is not available', function () {
-    $this->get('/register')->assertNotFound();
 });

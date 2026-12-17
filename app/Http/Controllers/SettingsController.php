@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Requests\Settings\TwoFactorAuthenticationRequest;
+use App\Services\AccessRules;
 use App\Services\Features;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -13,11 +15,18 @@ use Inertia\Response;
 
 class SettingsController extends Controller
 {
-    public function show(Request $request, Features $features): Response
+    public function show(TwoFactorAuthenticationRequest $request, Features $features, AccessRules $access): Response
     {
+        $request->ensureStateIsValid();
+
         return Inertia::render('settings', [
             'account' => ['name' => $request->user()->name, 'username' => $request->user()->username],
             'features' => $features->all(),
+            'twoFactor' => [
+                'enabled' => $request->user()->hasEnabledTwoFactorAuthentication(),
+                'passwordConfirmed' => time() - $request->session()->get('auth.password_confirmed_at', 0) < config('auth.password_timeout'),
+            ],
+            'access' => ['ips' => $access->ips(), 'currentIp' => $request->ip(), 'location' => $access->location()],
         ]);
     }
 

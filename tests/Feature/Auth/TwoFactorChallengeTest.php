@@ -20,7 +20,7 @@ test('two factor challenge can be rendered', function () {
         'confirmPassword' => true,
     ]);
 
-    tap(User::firstWhere('username', 'admin'))->forceFill(User::factory()->withTwoFactor()->raw(['username' => 'admin']));
+    User::factory()->withTwoFactor()->create(['username' => 'admin']);
 
     $this->post(route('login'), [
         'username' => 'admin',

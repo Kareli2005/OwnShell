@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\User;
-use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
@@ -9,7 +8,7 @@ beforeEach(function () {
         'ownshell.terminal.signing_secret' => str_repeat('s', 32),
     ]);
 
-    $this->owner = User::firstWhere('username', 'admin');
+    $this->owner = User::factory()->create(['username' => 'admin', 'password' => '12345678']);
 });
 
 test('guests can not open the settings', function () {
@@ -49,18 +48,10 @@ test('account changes need the current password', function () {
     expect($this->owner->fresh()->username)->toBe('admin');
 });
 
-test('a new database has the default account', function () {
-    expect(User::count())->toBe(1)
-        ->and(Hash::check('12345678', $this->owner->password))->toBeTrue();
-});
+test('deleting the account opens registration again', function () {
+    $this->artisan('ownshell:reset-account --force')->assertSuccessful();
 
-test('the reset command returns to the default account', function () {
-    $this->owner->forceFill(['username' => 'boss', 'password' => 'something-else'])->save();
-
-    $this->artisan('ownshell:reset-account')->assertSuccessful();
-
-    expect(Hash::check('12345678', $this->owner->fresh()->password))->toBeTrue()
-        ->and($this->owner->fresh()->username)->toBe('admin');
+    $this->get(route('login'))->assertRedirect(route('register'));
 });
 
 test('the password can be confirmed with the owner password', function () {

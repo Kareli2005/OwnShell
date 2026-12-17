@@ -4,26 +4,24 @@ namespace App\Console\Commands;
 
 use App\Models\User;
 use Illuminate\Console\Command;
+use Illuminate\Support\Facades\DB;
 
 class ResetOwnerAccount extends Command
 {
-    protected $signature = 'ownshell:reset-account';
+    protected $signature = 'ownshell:reset-account {--force : Do not ask for confirmation}';
 
-    protected $description = 'Set the owner account back to the default username and password';
+    protected $description = 'Delete the account so that a new one can be registered';
 
     public function handle(): int
     {
-        $user = User::query()->orderBy('id')->first();
-
-        if (! $user) {
-            $this->error('There is no account. Run php artisan migrate:fresh.');
-
+        if (! $this->option('force') && ! $this->confirm('Delete the account? The next visitor can then register a new one.')) {
             return self::FAILURE;
         }
 
-        $user->forceFill(['username' => User::DEFAULT_USERNAME, 'password' => User::DEFAULT_PASSWORD])->save();
+        User::query()->delete();
+        DB::table('sessions')->delete();
 
-        $this->info('Log in with '.User::DEFAULT_USERNAME.' / '.User::DEFAULT_PASSWORD.' and change the password.');
+        $this->warn('Open '.config('app.url').'/register now. Until you register, anyone who opens the site can.');
 
         return self::SUCCESS;
     }

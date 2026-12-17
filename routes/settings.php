@@ -1,10 +1,15 @@
 <?php
 
+use App\Http\Controllers\AccessController;
 use App\Http\Controllers\SettingsController;
+use Illuminate\Auth\Middleware\RequirePassword;
 use Illuminate\Support\Facades\Route;
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('settings', [SettingsController::class, 'show'])->name('settings');
+    Route::redirect('settings/security', '/settings#security')->middleware(RequirePassword::class)->name('settings.security');
+    Route::put('settings/access/ips', [AccessController::class, 'updateIps'])->name('access.ips');
+    Route::put('settings/access/location', [AccessController::class, 'updateLocation'])->name('access.location');
     Route::put('settings/features/{feature}', [SettingsController::class, 'updateFeature'])->name('settings.features');
 
     Route::middleware('throttle:6,1')->group(function () {
