@@ -9,6 +9,7 @@ import { useEditor } from '@/components/ide/use-editor';
 import { useResize } from '@/components/ide/use-resize';
 import { useShortcuts } from '@/components/ide/use-shortcuts';
 import Reveal from '@/components/reveal';
+import SideRail from '@/components/side-rail';
 import SlidePanel from '@/components/slide-panel';
 import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
@@ -139,30 +140,23 @@ export default function Ide({
             </header>
 
             <div className="flex min-h-0 flex-1">
-                <SlidePanel open={!files} side="left" size="2.5rem">
-                    <div className="flex h-full flex-col items-center gap-1 border-r py-1">
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-8"
-                            aria-label="Show the files"
-                            title="Show the files (Ctrl+B)"
-                            onClick={() => setFiles(true)}
-                        >
-                            <PanelLeftOpen />
-                        </Button>
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-8"
-                            aria-label="Open a file by name"
-                            title="Open a file (Ctrl+P)"
-                            onClick={() => setFinding(true)}
-                        >
-                            <Search />
-                        </Button>
-                    </div>
-                </SlidePanel>
+                <SideRail
+                    open={!files}
+                    actions={[
+                        {
+                            icon: PanelLeftOpen,
+                            label: 'Show the files',
+                            hint: 'Ctrl+B',
+                            onClick: () => setFiles(true),
+                        },
+                        {
+                            icon: Search,
+                            label: 'Open a file by name',
+                            hint: 'Ctrl+P',
+                            onClick: () => setFinding(true),
+                        },
+                    ]}
+                />
 
                 <SlidePanel
                     open={files}

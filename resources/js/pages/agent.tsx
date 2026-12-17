@@ -20,6 +20,7 @@ import Steps from '@/components/agent/steps';
 import type { Item, Session } from '@/components/agent/types';
 import UsagePanel from '@/components/agent/usage-panel';
 import { useAgent } from '@/components/agent/use-agent';
+import SideRail from '@/components/side-rail';
 import SlidePanel from '@/components/slide-panel';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
@@ -335,30 +336,21 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         />
                     </aside>
                 </SlidePanel>
-                <SlidePanel open={!sidebar} side="left" size="2.5rem">
-                    <div className="flex h-full flex-col items-center gap-1 border-r py-1">
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-8"
-                            aria-label="Show the chats"
-                            title="Show the chats"
-                            onClick={() => setSidebar(true)}
-                        >
-                            <PanelLeftOpen />
-                        </Button>
-                        <Button
-                            size="icon"
-                            variant="ghost"
-                            className="size-8"
-                            aria-label="New chat"
-                            title="New chat"
-                            onClick={() => open(crypto.randomUUID())}
-                        >
-                            <Plus />
-                        </Button>
-                    </div>
-                </SlidePanel>
+                <SideRail
+                    open={!sidebar}
+                    actions={[
+                        {
+                            icon: PanelLeftOpen,
+                            label: 'Show the chats',
+                            onClick: () => setSidebar(true),
+                        },
+                        {
+                            icon: Plus,
+                            label: 'New chat',
+                            onClick: () => open(crypto.randomUUID()),
+                        },
+                    ]}
+                />
 
                 <main className="flex min-w-0 flex-1 flex-col">
                     {rows.length === 0 ? (

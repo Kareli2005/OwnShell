@@ -22,7 +22,6 @@ const WIDTH = 10;
 export default function Donut({ slices, format, total, caption }: Props) {
     const [active, setActive] = useState<string>();
     const sum = slices.reduce((all, { value }) => all + value, 0) || 1;
-    const focused = slices.find(({ key }) => key === active);
     const parts = slices.filter(({ value }) => value > 0).length;
     // Round ends reach half the width past a dash, so each dash is shortened by that.
     const cut = parts > 1 ? WIDTH + 2 : 0;
@@ -71,11 +70,9 @@ export default function Donut({ slices, format, total, caption }: Props) {
                     })}
                 </svg>
                 <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
-                    <span className="text-xl font-semibold">
-                        {focused ? format(focused.value) : total}
-                    </span>
+                    <span className="text-xl font-semibold">{total}</span>
                     <span className="max-w-24 truncate text-xs text-muted-foreground">
-                        {focused ? focused.label : caption}
+                        {caption}
                     </span>
                 </div>
             </div>
