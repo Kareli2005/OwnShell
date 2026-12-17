@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Containers } from './containers.ts';
-import { createProject, hideProject, listFolders, listProjects, prepareFolder, renameProject } from './folders.ts';
+import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, renameProject } from './folders.ts';
 import { validateToken } from './tokenValidator.ts';
 
 type Params = Record<string, unknown>;
@@ -33,8 +33,15 @@ export function createRpc(secret: string, closeShells: CloseShells, containers =
             }
         },
         'projects.delete': async (params) => {
-            await hideProject(String(params.folder), String(params.name));
+            const { path } = await projectPath(String(params.folder), String(params.name));
+
             closeProject(params);
+
+            if (params.container) {
+                await containers.erase(String(params.container), String(params.name));
+            }
+
+            await eraseFolder(path);
         },
         'shells.close': ({ folder }) => closeShells(String(folder), null),
     };

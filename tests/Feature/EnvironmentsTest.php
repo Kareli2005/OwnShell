@@ -2,10 +2,12 @@
 
 use App\Models\Environment;
 use App\Models\User;
+use App\Services\Settings;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
+    app(Settings::class)->put('feature_confirm_delete', '0');
     config(['ownshell.terminal.signing_secret' => str_repeat('s', 32)]);
     $this->actingAs(User::factory()->create());
 });

@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Features;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -41,6 +42,7 @@ class HandleInertiaRequests extends Middleware
             'auth' => [
                 'user' => $request->user(),
             ],
+            'confirmDelete' => fn () => app(Features::class)->enabled('confirm_delete'),
             'sidebarOpen' => ! $request->hasCookie('sidebar_state') || $request->cookie('sidebar_state') === 'true',
         ];
     }

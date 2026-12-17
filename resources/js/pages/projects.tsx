@@ -57,7 +57,7 @@ const columns: Column<Row>[] = [
                 <ConfirmDelete
                     name={row.project.name}
                     url={destroy(route(row)).url}
-                    description={`It disappears from OwnShell and its terminal closes. The files are kept in a hidden folder named .deleted-… in ${row.environment.folder}.`}
+                    description={`This permanently deletes ${row.environment.folder}/${row.project.name} and every file in it. It can not be undone.`}
                 />
             </div>
         ),

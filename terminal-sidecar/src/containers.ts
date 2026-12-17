@@ -79,6 +79,15 @@ export class Containers {
         }
     }
 
+    /** Erase a project from inside, where files made by root can be removed. */
+    async erase(name: string, project: string): Promise<void> {
+        this.check(name);
+
+        if (/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(project) && (await this.list())[name]?.state === 'running') {
+            await run('docker', ['exec', name, 'rm', '-rf', '--', `/projects/${project}`], { timeout: 120_000 }).catch(() => {});
+        }
+    }
+
     async remove(name: string): Promise<void> {
         this.check(name);
         this.jobs.get(name)?.abort?.abort();

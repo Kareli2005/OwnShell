@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Exceptions\AgentException;
 use App\Models\Environment;
 use App\Services\Environments;
+use App\Services\Features;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -80,8 +81,10 @@ class EnvironmentController extends Controller
             : $this->attempt('action', 'Environments stopped.', fn () => $this->environments->stop($environments));
     }
 
-    public function destroy(Environment $environment): RedirectResponse
+    public function destroy(Request $request, Environment $environment, Features $features): RedirectResponse
     {
+        $features->confirmDeletion($request, $environment->name);
+
         return $this->attempt('delete', 'Environment deleted. Its project files were kept.', fn () => $this->environments->delete($environment));
     }
 

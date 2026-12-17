@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { access, lstat, mkdir, readdir, realpath, rename, stat } from 'node:fs/promises';
+import { access, lstat, mkdir, readdir, realpath, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export type Project = { name: string; isRepository: boolean; modifiedAt: number };
@@ -71,7 +71,7 @@ export function holdsOwnShell(path: string): boolean {
 }
 
 /** The real path of an existing project that does not hold OwnShell. */
-async function movable(folder: string, name: string): Promise<{ root: string; path: string }> {
+export async function projectPath(folder: string, name: string): Promise<{ root: string; path: string }> {
     const projects = await listProjects(folder);
 
     if (!projects.some((project) => project.name === name)) {
@@ -90,7 +90,7 @@ async function movable(folder: string, name: string): Promise<{ root: string; pa
 
 export async function renameProject(folder: string, name: string, to: string): Promise<void> {
     assertName(to);
-    const { root, path } = await movable(folder, name);
+    const { root, path } = await projectPath(folder, name);
 
     if (await lstat(join(root, to)).then(() => true, () => false)) {
         throw new Error('Something with this name already exists.');
@@ -101,11 +101,9 @@ export async function renameProject(folder: string, name: string, to: string): P
     });
 }
 
-/** Hide a project by renaming its folder. No files are erased. */
-export async function hideProject(folder: string, name: string): Promise<void> {
-    const { root, path } = await movable(folder, name);
-
-    await rename(path, join(root, `.deleted-${Date.now()}-${name}`)).catch(() => {
-        throw new Error('This project can not be deleted.');
+/** Permanently erase a folder. Links inside it are not followed. */
+export async function eraseFolder(path: string): Promise<void> {
+    await rm(path, { recursive: true, force: true }).catch(() => {
+        throw new Error('Some files belong to another user and could not be erased. Start the environment and try again, or remove them with sudo.');
     });
 }

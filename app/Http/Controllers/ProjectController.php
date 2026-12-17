@@ -71,8 +71,10 @@ class ProjectController extends Controller
         return to_route('projects.index');
     }
 
-    public function destroy(Environment $environment, string $project): RedirectResponse
+    public function destroy(Request $request, Environment $environment, string $project, Features $features): RedirectResponse
     {
+        $features->confirmDeletion($request, $project);
+
         try {
             $this->projects->delete($environment, $project);
         } catch (AgentException $exception) {

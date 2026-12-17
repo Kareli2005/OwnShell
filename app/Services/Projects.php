@@ -49,9 +49,15 @@ class Projects
         ]);
     }
 
-    /** Hide a project folder. Its files stay on the server. */
+    /** Permanently erase a project folder. */
     public function delete(Environment $environment, string $name): void
     {
+        $path = $environment->path($name);
+
+        if (Environment::query()->pluck('folder')->contains(fn (string $folder) => $folder === $path || str_starts_with($folder, $path.'/'))) {
+            throw new AgentException('This folder holds the projects of an environment. Change that environment first.');
+        }
+
         $this->agent->call('projects.delete', [
             'folder' => $environment->folder,
             'name' => $name,

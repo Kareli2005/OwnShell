@@ -50,7 +50,7 @@ test('only existing projects can be opened', function () {
 
 test('a project can be deleted', function () {
     $this->actingAs(User::factory()->create())
-        ->delete(route('projects.destroy', [1, 'demo']))
+        ->delete(route('projects.destroy', [1, 'demo']), ['confirmation' => 'delete-demo'])
         ->assertRedirect(route('projects.index'));
 
     Http::assertSent(fn ($request) => $request['method'] === 'projects.delete'
@@ -76,6 +76,27 @@ test('a project can not be renamed out of its folder', function () {
     $this->actingAs(User::factory()->create())
         ->put(route('projects.update', [1, 'demo']), ['name' => '../out'])
         ->assertSessionHasErrors('name');
+
+    Http::assertNothingSent();
+});
+
+test('deleting needs the typed confirmation unless it is turned off', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->delete(route('projects.destroy', [1, 'demo']))->assertSessionHasErrors('confirmation');
+    $this->delete(route('projects.destroy', [1, 'demo']), ['confirmation' => 'demo'])->assertSessionHasErrors('confirmation');
+    Http::assertNothingSent();
+
+    $this->put(route('settings.features', 'confirm_delete'), ['enabled' => false]);
+    $this->delete(route('projects.destroy', [1, 'demo']))->assertSessionHasNoErrors();
+});
+
+test('a project holding another environment can not be deleted', function () {
+    Environment::query()->create(['name' => 'Inside', 'type' => 'docker', 'image' => 'node:22', 'container' => 'ownshell-env-inside', 'folder' => '/srv/work/demo/sub']);
+
+    $this->actingAs(User::factory()->create())
+        ->delete(route('projects.destroy', [1, 'demo']), ['confirmation' => 'delete-demo'])
+        ->assertSessionHasErrors('delete');
 
     Http::assertNothingSent();
 });

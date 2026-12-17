@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdtemp, readdir, symlink, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -74,21 +74,21 @@ test('folders can be browsed', async () => {
     assert.equal((await call('folders.list', { path: `${base}/missing` })).status, 422);
 });
 
-test('a deleted project is hidden and its files are kept', async () => {
+test('a deleted project is erased and links in it are not followed', async () => {
     const folder = `${base}/delete`;
     await call('folders.prepare', { folder: `${folder}/demo/deep` });
-    await writeFile(`${folder}/demo/keep.txt`, 'keep');
+    await call('folders.prepare', { folder: `${base}/outside` });
+    await writeFile(`${base}/outside/keep.txt`, 'keep');
+    await symlink(`${base}/outside`, `${folder}/demo/link`);
+    await symlink(`${base}/outside`, `${folder}/linked`);
 
-    for (const name of ['..', '.', '', 'missing', 'demo/deep']) {
+    for (const name of ['..', '.', '', 'missing', 'demo/deep', 'linked']) {
         assert.equal((await call('projects.delete', { folder, name })).status, 422, name);
     }
 
     assert.equal((await call('projects.delete', { folder, name: 'demo' })).status, 200);
-    assert.deepEqual((await call('projects.list', { folder })).body.result, []);
-
-    const [hidden] = await readdir(folder);
-    assert.match(hidden, /^\.deleted-\d+-demo$/);
-    assert.equal(await readFile(`${folder}/${hidden}/keep.txt`, 'utf8'), 'keep');
+    assert.deepEqual(await readdir(folder), ['linked']);
+    assert.equal(await readFile(`${base}/outside/keep.txt`, 'utf8'), 'keep');
 });
 
 test('the folder that holds OwnShell is recognised', () => {
