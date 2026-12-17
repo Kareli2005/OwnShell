@@ -152,6 +152,61 @@
     }
 }
 
+@layer base {
+    :root {
+        --scrollbar: color-mix(in oklab, var(--foreground) 20%, transparent);
+        --scrollbar-hover: color-mix(
+            in oklab,
+            var(--foreground) 40%,
+            transparent
+        );
+    }
+
+    ::-webkit-scrollbar {
+        width: 10px;
+        height: 10px;
+    }
+
+    ::-webkit-scrollbar-track,
+    ::-webkit-scrollbar-corner {
+        background: transparent;
+    }
+
+    ::-webkit-scrollbar-button {
+        display: none;
+    }
+
+    ::-webkit-scrollbar-thumb {
+        min-height: 2rem;
+        border: 2px solid transparent;
+        border-radius: 9999px;
+        background: var(--scrollbar) padding-box;
+    }
+
+    ::-webkit-scrollbar-thumb:hover,
+    ::-webkit-scrollbar-thumb:active {
+        background-color: var(--scrollbar-hover);
+    }
+
+    @supports not selector(::-webkit-scrollbar) {
+        * {
+            scrollbar-width: thin;
+            scrollbar-color: var(--scrollbar) transparent;
+        }
+    }
+}
+
+/* The code editor and the terminal draw their own scrollbars. */
+:is(.monaco-editor, .xterm) .scrollbar > .slider {
+    border: 2px solid transparent;
+    border-radius: 9999px;
+    background: var(--scrollbar) padding-box !important;
+}
+
+:is(.monaco-editor, .xterm) .scrollbar > .slider:is(:hover, .active) {
+    background-color: var(--scrollbar-hover) !important;
+}
+
 [data-sonner-toast] {
     transition-duration: 300ms !important;
 }

@@ -10,7 +10,7 @@ export type Item = {
     canAlways?: boolean;
 };
 
-export type Mode = 'default' | 'acceptEdits' | 'plan';
+export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto';
 
 export type Session = { id: string; title: string; modified: number };
 
@@ -26,6 +26,7 @@ export type Model = {
     name: string;
     description: string;
     efforts: string[];
+    auto: boolean;
     older: boolean;
 };
 

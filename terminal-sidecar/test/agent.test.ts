@@ -36,7 +36,7 @@ const fakeQuery = (seen: Record<string, unknown>) =>
             }
         })();
 
-        return Object.assign(messages, { close() {}, async interrupt() {}, async setPermissionMode() {}, async setModel(model: string) { seen.chosen = model; },
+        return Object.assign(messages, { close() {}, async interrupt() {}, async setPermissionMode(mode: string) { if (seen.refuse) { throw new Error('Not available.'); } seen.mode = mode; return { mode }; }, async setModel(model: string) { seen.chosen = model; },
             async applyFlagSettings(settings: object) { seen.settings = settings; },
             async supportedModels() { return [{ value: 'default', resolvedModel: 'big', displayName: 'Default', description: '' }, { value: 'small', resolvedModel: 'small-1', displayName: 'Small', description: '', supportedEffortLevels: ['low'] }]; },
             async getContextUsage() { return { totalTokens: 10, maxTokens: 100, percentage: 10, categories: [{ name: 'Messages', tokens: 10, kind: 'used' }, { name: 'Free space', tokens: 90, kind: 'free' }] }; },
@@ -143,6 +143,25 @@ test('reports models, usage and model changes', async () => {
     const reply = (model: string) => ({ type: 'assistant', message: { model, content: [{ type: 'text', text: 'Hi.' }] } });
 
     assert.deepEqual([reply('a'), reply('a'), reply('b')].flatMap((entry) => transcript.apply(entry)).map(({ kind }) => kind), ['text', 'text', 'model', 'text']);
+});
+
+test('changes the mode at once and goes back when it is refused', async () => {
+    const seen: any = {};
+    const manager = new AgentManager(new FakeRuntime(), fakeQuery(seen));
+    const chat = manager.attach('key', ID, { cwd: '/tmp' }, () => {});
+
+    await tick();
+
+    const change = chat.setMode('auto');
+
+    assert.equal(chat.snapshot().mode, 'auto');
+    await change;
+    assert.equal(seen.mode, 'auto');
+
+    seen.refuse = true;
+    await assert.rejects(chat.setMode('plan'), /Not available/);
+    assert.equal(chat.snapshot().mode, 'auto');
+    manager.closeAll();
 });
 
 test('refuses ids that are not conversation ids', () => {

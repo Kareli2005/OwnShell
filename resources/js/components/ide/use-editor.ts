@@ -185,6 +185,11 @@ export function useEditor(project: [number, string]) {
             automaticLayout: true,
             fontSize: 14,
             minimap: { enabled: false },
+            scrollbar: {
+                verticalScrollbarSize: 10,
+                horizontalScrollbarSize: 10,
+                useShadows: false,
+            },
         });
         const open = buffers.current;
 

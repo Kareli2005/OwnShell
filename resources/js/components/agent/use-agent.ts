@@ -56,6 +56,7 @@ export function useAgent(project: [number, string], chatId: string) {
     const [ready, setReady] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const socket = useRef<WebSocket>(null);
+    const queuedMode = useRef<Mode>(null);
     const wanted = useRef({
         mode: INITIAL.mode,
         model: INITIAL.model,
@@ -124,19 +125,25 @@ export function useAgent(project: [number, string], chatId: string) {
                 };
 
                 if (event === 'agent:snapshot') {
+                    const wantedMode =
+                        payload.items!.length === 0
+                            ? wanted.current.mode
+                            : (queuedMode.current ?? mode);
+
+                    queuedMode.current = null;
                     setItems(payload.items!);
-                    setState(next);
+                    setState({ ...next, mode: wantedMode });
                     setUsage(payload.usage ?? null);
                     setError(null);
                     setReady(true);
 
+                    if (wantedMode !== mode) {
+                        send('agent:mode', { mode: wantedMode });
+                    }
+
                     // A new process starts with the defaults, so hand it the choices made before.
                     if (payload.items!.length === 0) {
                         const choices = wanted.current;
-
-                        if (choices.mode !== mode) {
-                            send('agent:mode', { mode: choices.mode });
-                        }
 
                         if (choices.model !== model) {
                             send('agent:model', { model: choices.model });
@@ -176,6 +183,7 @@ export function useAgent(project: [number, string], chatId: string) {
             };
         };
 
+        queuedMode.current = null;
         setItems([]);
         setReady(false);
         setError(null);
@@ -204,6 +212,9 @@ export function useAgent(project: [number, string], chatId: string) {
         stop: () => send('agent:interrupt'),
         setMode: (mode: Mode) => {
             wanted.current.mode = mode;
+            queuedMode.current = ready ? null : mode;
+            setError(null);
+            setState((current) => ({ ...current, mode }));
             send('agent:mode', { mode });
         },
         setModel: (model: string) => {
