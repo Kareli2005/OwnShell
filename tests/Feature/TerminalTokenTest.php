@@ -1,6 +1,7 @@
 <?php
 
 use App\Models\User;
+use App\Services\TerminalTarget;
 use Illuminate\Support\Facades\File;
 
 beforeEach(function () {
@@ -38,4 +39,23 @@ test('folders outside the root get no token', function () {
     $this->actingAs(User::factory()->create())
         ->postJson(route('terminal.token'), ['project' => '..'])
         ->assertUnprocessable();
+});
+
+test('the server terminal gets the folder as the server sees it', function () {
+    app(TerminalTarget::class)->save('server', '/srv/work/');
+
+    $response = $this->actingAs(User::factory()->create())
+        ->postJson(route('terminal.token'), ['project' => 'demo'])
+        ->assertOk()
+        ->assertJsonPath('path', '/terminal/server/ws');
+
+    $payload = explode('.', $response->json('token'))[0];
+
+    expect(json_decode(base64_decode(strtr($payload, '-_', '+/')), true)['cwd'])->toBe('/srv/work/demo');
+});
+
+test('no terminal opens while the password is the default', function () {
+    $this->actingAs(User::firstWhere('username', 'admin'))
+        ->postJson(route('terminal.token'), ['project' => 'demo'])
+        ->assertForbidden();
 });

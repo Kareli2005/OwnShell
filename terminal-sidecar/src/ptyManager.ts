@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { spawn, type IPty } from 'node-pty';
 
 export type Listener = {
@@ -66,6 +67,10 @@ export class PtyManager {
     }
 
     private create(key: string, cwd: string, cols: number, rows: number): Session {
+        if (!existsSync(cwd)) {
+            throw new Error(`Folder ${cwd} does not exist where the terminal runs.`);
+        }
+
         const { HOME, USER, PATH, LANG } = process.env;
         const pty = spawn(this.shell, ['-l'], {
             name: 'xterm-256color',

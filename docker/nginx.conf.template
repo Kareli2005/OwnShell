@@ -21,6 +21,16 @@ server {
     set $vite_upstream http://vite:5173;
     set $terminal_upstream http://terminal:3001;
 
+    location = /terminal/server/ws {
+        access_log off;
+        proxy_pass http://host.docker.internal:3002;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 1h;
+    }
+
     location = /terminal/ws {
         access_log off;
         proxy_pass $terminal_upstream;

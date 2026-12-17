@@ -51,3 +51,13 @@ cd terminal-sidecar
 npm install
 npm test
 ```
+
+## Server terminal
+
+By default shells run in a container. To open them on the server itself, as your own user, install the service once (Node 22.18 or newer is needed on the server):
+
+```bash
+sudo sh scripts/install-server-terminal.sh
+```
+
+Then choose Server in Settings, under Terminal. No terminal opens while the password is still the default.

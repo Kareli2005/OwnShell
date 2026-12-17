@@ -7,6 +7,7 @@ use App\Services\Features;
 use App\Services\PathGuard;
 use App\Services\ProjectService;
 use App\Services\ProjectsFolder;
+use App\Services\TerminalTarget;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\ValidationException;
@@ -28,7 +29,7 @@ class ProjectController extends Controller
         }
     }
 
-    public function show(string $project, PathGuard $guard, Features $features): Response
+    public function show(string $project, PathGuard $guard, Features $features, TerminalTarget $terminal): Response
     {
         try {
             $path = $guard->resolve($project);
@@ -40,7 +41,7 @@ class ProjectController extends Controller
 
         return Inertia::render('project', [
             'name' => $project,
-            'path' => $path,
+            'path' => $terminal->directory($path),
             'terminalEnabled' => $features->enabled('terminal'),
         ]);
     }

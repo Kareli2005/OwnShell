@@ -12,7 +12,9 @@ type Message = {
 
 const RETRY_DELAY = 2000;
 
-async function fetchToken(project: string): Promise<string> {
+async function fetchToken(
+    project: string,
+): Promise<{ token: string; path: string }> {
     const cookie = document.cookie.match(/(?:^|; )XSRF-TOKEN=([^;]*)/)?.[1];
     const response = await fetch(tokenRoute().url, {
         method: 'POST',
@@ -25,14 +27,15 @@ async function fetchToken(project: string): Promise<string> {
     });
     const body = (await response.json()) as {
         token?: string;
+        path?: string;
         message?: string;
     };
 
-    if (!response.ok || !body.token) {
+    if (!response.ok || !body.token || !body.path) {
         throw new Error(body.message ?? 'Could not get a terminal token.');
     }
 
-    return body.token;
+    return { token: body.token, path: body.path };
 }
 
 /** Connects an xterm.js screen to the shell of a project, reconnecting when needed. */
@@ -78,10 +81,10 @@ export function useTerminal(project: string, sessionId: string) {
         const connect = async () => {
             setStatus('connecting');
 
-            let token: string;
+            let access: { token: string; path: string };
 
             try {
-                token = await fetchToken(project);
+                access = await fetchToken(project);
             } catch (reason) {
                 if (!finished) {
                     fail((reason as Error).message);
@@ -96,7 +99,7 @@ export function useTerminal(project: string, sessionId: string) {
 
             const scheme = window.location.protocol === 'https:' ? 'wss' : 'ws';
             socket = new WebSocket(
-                `${scheme}://${window.location.host}/terminal/ws?token=${token}`,
+                `${scheme}://${window.location.host}${access.path}?token=${access.token}`,
             );
 
             socket.onopen = () => {

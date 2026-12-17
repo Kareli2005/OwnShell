@@ -1,5 +1,7 @@
 x-app: &app
   image: ownshell-dev
+  extra_hosts:
+    - host.docker.internal:host-gateway
   pull_policy: never
   volumes:
     - .:/app
@@ -10,6 +12,7 @@ x-app: &app
     APP_ENV: production
     APP_DEBUG: "false"
     INERTIA_SSR_ENABLED: "false"
+    SERVER_PROJECTS_ROOT: ${SERVER_PROJECTS_ROOT:-${PWD}/src/projects}
     VITE_DEV_DOMAIN: ${DOMAIN:-dev.vendigo.ge}
   restart: unless-stopped
 
@@ -62,6 +65,8 @@ services:
 
   nginx:
     image: nginx:stable-alpine
+    extra_hosts:
+      - host.docker.internal:host-gateway
     ports:
       - "80:80"
       - "443:443"
