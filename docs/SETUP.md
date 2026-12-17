@@ -49,7 +49,7 @@ sudo systemctl restart ownshell-terminal
 
 ## Environments
 
-A new install has one environment: this server. Docker environments are added on the Environments page. Each one has its own projects folder on the server, shown as `/projects` inside its container. Changing that folder replaces the container, so anything installed inside it is lost; project files are kept.
+A new install has one environment: this server, with its projects in `/projects` (the installer above creates it). Docker environments are added on the Environments page. Each one has its own projects folder on the server, shown as `/projects` inside its container. Changing that folder replaces the container, so anything installed inside it is lost; project files are kept.
 
 ## Tests
 

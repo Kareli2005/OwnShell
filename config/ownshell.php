@@ -4,7 +4,7 @@ return [
 
     'agent' => [
         'url' => env('SERVER_AGENT_URL', 'http://host.docker.internal:3002'),
-        'projects_folder' => env('SERVER_PROJECTS_ROOT'),
+        'projects_folder' => env('SERVER_PROJECTS_ROOT', '/projects'),
     ],
 
     'terminal' => [

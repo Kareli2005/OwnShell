@@ -24,7 +24,7 @@ return new class extends Migration
         DB::table('environments')->insert([
             'name' => 'This server',
             'type' => 'server',
-            'folder' => $saved ?? config('ownshell.agent.projects_folder') ?? base_path('src/projects'),
+            'folder' => $saved ?? config('ownshell.agent.projects_folder'),
             'created_at' => now(),
             'updated_at' => now(),
         ]);

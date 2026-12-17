@@ -18,6 +18,8 @@ address=$(ip -4 -o addr show docker0 | awk '{print $4}' | cut -d/ -f1)
 
 id -nG "$SUDO_USER" | grep -qw docker || echo "Note: $SUDO_USER is not in the docker group, so Docker environments will not work."
 
+install -d -o "$SUDO_USER" -g "$(id -gn "$SUDO_USER")" /projects
+
 install -d -m 700 /etc/ownshell
 (
   umask 077

@@ -11,7 +11,7 @@ x-app: &app
     APP_ENV: production
     APP_DEBUG: "false"
     INERTIA_SSR_ENABLED: "false"
-    SERVER_PROJECTS_ROOT: ${SERVER_PROJECTS_ROOT:-${PWD}/src/projects}
+    SERVER_PROJECTS_ROOT: ${SERVER_PROJECTS_ROOT:-/projects}
     VITE_DEV_DOMAIN: ${DOMAIN:-dev.vendigo.ge}
   restart: unless-stopped
 

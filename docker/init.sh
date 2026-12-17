@@ -5,7 +5,6 @@ set -e
 [ -f .env ] || cp .env.example .env
 grep -q '^APP_KEY=.' .env || php artisan key:generate --force
 touch database/database.sqlite
-mkdir -p src/projects
 php artisan migrate --force
 [ -f docker/certs/cert.pem ] || openssl req -x509 -nodes -newkey rsa:2048 -days 825 \
   -subj "/CN=$DOMAIN" -addext "subjectAltName=DNS:$DOMAIN" \
