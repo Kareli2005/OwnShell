@@ -14,16 +14,27 @@ const labels: Record<Status, string> = {
 type Props = {
     environment: number;
     project: string;
+    /** Fill the height of the parent instead of using a fixed one. */
+    fill?: boolean;
 };
 
-export default function TerminalPanel({ environment, project }: Props) {
+export default function TerminalPanel({
+    environment,
+    project,
+    fill = false,
+}: Props) {
     const { container, status, error, restart } = useTerminal(
         environment,
         project,
     );
 
     return (
-        <div className="overflow-hidden rounded-xl border bg-neutral-950 text-neutral-200 shadow-xs">
+        <div
+            className={cn(
+                'overflow-hidden bg-neutral-950 text-neutral-200',
+                fill ? 'flex h-full flex-col' : 'rounded-xl border shadow-xs',
+            )}
+        >
             <div className="flex items-center gap-2 border-b border-neutral-800 px-4 py-2 text-sm">
                 <span
                     className={cn(
@@ -45,7 +56,7 @@ export default function TerminalPanel({ environment, project }: Props) {
                     </Button>
                 )}
             </div>
-            <div className="h-[65vh] p-2">
+            <div className={cn('p-2', fill ? 'min-h-0 flex-1' : 'h-[65vh]')}>
                 <div ref={container} className="size-full" />
             </div>
         </div>

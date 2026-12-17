@@ -1,0 +1,199 @@
+import { useEffect, useRef, useState } from 'react';
+import { toast } from 'sonner';
+import { monaco } from '@/components/ide/monaco';
+import { api } from '@/lib/api';
+import { show, update } from '@/routes/ide/files';
+
+type Buffer = {
+    model: monaco.editor.ITextModel;
+    version: string;
+    saved: number;
+};
+
+export type Tab = { path: string; dirty: boolean };
+
+const within = (path: string, parent: string) =>
+    path === parent || path.startsWith(`${parent}/`);
+
+/** The open files of a project in one Monaco editor. */
+export function useEditor(project: [number, string]) {
+    const container = useRef<HTMLDivElement>(null);
+    const editor = useRef<monaco.editor.IStandaloneCodeEditor>(null);
+    const buffers = useRef(new Map<string, Buffer>());
+    const current = useRef<string>(undefined);
+    const [active, setActive] = useState<string>();
+    const [tabs, setTabs] = useState<Tab[]>([]);
+    const [conflict, setConflict] = useState<string>();
+
+    const markDirty = (path: string) => {
+        const buffer = buffers.current.get(path);
+
+        if (buffer) {
+            const dirty =
+                buffer.model.getAlternativeVersionId() !== buffer.saved;
+
+            setTabs((all) =>
+                all.map((tab) => (tab.path === path ? { ...tab, dirty } : tab)),
+            );
+        }
+    };
+
+    const activate = (path?: string) => {
+        current.current = path;
+        setActive(path);
+        setConflict(undefined);
+        editor.current?.setModel(
+            (path && buffers.current.get(path)?.model) || null,
+        );
+        editor.current?.focus();
+    };
+
+    const open = async (path: string) => {
+        if (!buffers.current.has(path)) {
+            try {
+                const file = await api<{ content: string; version: string }>(
+                    show(project, { query: { path } }),
+                );
+
+                if (!buffers.current.has(path)) {
+                    const model = monaco.editor.createModel(
+                        file.content,
+                        undefined,
+                        monaco.Uri.file(path),
+                    );
+
+                    buffers.current.set(path, {
+                        model,
+                        version: file.version,
+                        saved: model.getAlternativeVersionId(),
+                    });
+                    model.onDidChangeContent(() => markDirty(path));
+                    setTabs((all) => [...all, { path, dirty: false }]);
+                }
+            } catch (error) {
+                toast.error((error as Error).message);
+
+                return;
+            }
+        }
+
+        activate(path);
+    };
+
+    const save = async (overwrite = false) => {
+        const path = current.current;
+        const buffer = path ? buffers.current.get(path) : undefined;
+
+        if (!path || !buffer) {
+            return;
+        }
+
+        const saved = buffer.model.getAlternativeVersionId();
+
+        try {
+            const { version } = await api<{ version: string }>(
+                update(project),
+                {
+                    path,
+                    content: buffer.model.getValue(),
+                    version: overwrite ? null : buffer.version,
+                },
+            );
+
+            buffer.version = version;
+            buffer.saved = saved;
+            setConflict(undefined);
+            markDirty(path);
+        } catch (error) {
+            const { message } = error as Error;
+
+            if (message.includes('changed on disk')) {
+                setConflict(path);
+            } else {
+                toast.error(message);
+            }
+        }
+    };
+
+    const drop = (paths: string[]) => {
+        paths.forEach((path) => {
+            buffers.current.get(path)?.model.dispose();
+            buffers.current.delete(path);
+        });
+
+        const rest = tabs.filter(({ path }) => !paths.includes(path));
+        setTabs(rest);
+
+        if (current.current && paths.includes(current.current)) {
+            activate(rest.at(-1)?.path);
+        }
+    };
+
+    const close = (path: string) => {
+        const dirty = tabs.find((tab) => tab.path === path)?.dirty;
+
+        if (!dirty || window.confirm(`Close ${path} without saving?`)) {
+            drop([path]);
+        }
+    };
+
+    /** Close the tabs of a file or folder that was renamed or deleted. */
+    const forget = (path: string) =>
+        drop(tabs.map((tab) => tab.path).filter((tab) => within(tab, path)));
+
+    const reload = () => {
+        const path = current.current;
+
+        if (path) {
+            drop([path]);
+            void open(path);
+        }
+    };
+
+    const hasUnsaved = (path = '') =>
+        tabs.some((tab) => tab.dirty && (!path || within(tab.path, path)));
+
+    const saveRef = useRef(save);
+
+    useEffect(() => {
+        saveRef.current = save;
+    });
+
+    useEffect(() => {
+        const dark = document.documentElement.classList.contains('dark');
+        const instance = monaco.editor.create(container.current!, {
+            model: null,
+            theme: dark ? 'vs-dark' : 'vs',
+            automaticLayout: true,
+            fontSize: 14,
+            minimap: { enabled: false },
+        });
+        const open = buffers.current;
+
+        instance.addCommand(
+            monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
+            () => void saveRef.current(),
+        );
+        editor.current = instance;
+
+        return () => {
+            instance.dispose();
+            open.forEach(({ model }) => model.dispose());
+            open.clear();
+        };
+    }, []);
+
+    return {
+        container,
+        tabs,
+        active,
+        conflict,
+        open,
+        activate,
+        close,
+        forget,
+        save,
+        reload,
+        hasUnsaved,
+    };
+}

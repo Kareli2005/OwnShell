@@ -19,12 +19,21 @@ import { Input } from '@/components/ui/input';
 
 type Props = {
     name: string;
-    url: string;
     description: ReactNode;
-};
+    className?: string;
+} & (
+    | { url: string; onDelete?: never }
+    | { url?: never; onDelete: (confirmation: string) => Promise<void> }
+);
 
 /** A delete button that asks to type the name first, unless that is turned off. */
-export default function ConfirmDelete({ name, url, description }: Props) {
+export default function ConfirmDelete({
+    name,
+    url,
+    description,
+    className,
+    onDelete,
+}: Props) {
     const { errors, confirmDelete } = usePage<{ confirmDelete: boolean }>()
         .props;
     const [open, setOpen] = useState(false);
@@ -32,7 +41,34 @@ export default function ConfirmDelete({ name, url, description }: Props) {
     const [typed, setTyped] = useState('');
     const phrase = `delete-${name}`;
 
-    const destroy = () =>
+    const [problem, setProblem] = useState<string>();
+
+    const destroyWith = async (action: NonNullable<Props['onDelete']>) => {
+        setBusy(true);
+        setProblem(undefined);
+
+        try {
+            await action(typed);
+            setOpen(false);
+        } catch (error) {
+            const { message } = error as Error;
+            setProblem(message);
+
+            if (!confirmDelete) {
+                toast.error(message);
+            }
+        } finally {
+            setBusy(false);
+        }
+    };
+
+    const destroy = () => {
+        if (onDelete) {
+            void destroyWith(onDelete);
+
+            return;
+        }
+
         router.delete(url, {
             data: { confirmation: typed },
             preserveScroll: true,
@@ -45,11 +81,13 @@ export default function ConfirmDelete({ name, url, description }: Props) {
             },
             onFinish: () => setBusy(false),
         });
+    };
 
     const trigger = (
         <Button
             variant="ghost"
             size="icon"
+            className={className}
             aria-label={`Delete ${name}`}
             disabled={busy}
             onClick={confirmDelete ? undefined : destroy}
@@ -90,7 +128,7 @@ export default function ConfirmDelete({ name, url, description }: Props) {
                     <Field
                         id="confirmation"
                         label={`Type ${phrase} to confirm`}
-                        error={errors.delete ?? errors.confirmation}
+                        error={problem ?? errors.delete ?? errors.confirmation}
                     >
                         <Input
                             id="confirmation"

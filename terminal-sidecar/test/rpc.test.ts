@@ -122,3 +122,31 @@ test('the server reports its use and the size of projects', async () => {
     assert.equal(project.name, 'big');
     assert.ok(project.bytes >= 100_000);
 });
+
+test('project files can be edited but not left', async () => {
+    const folder = `${base}/ide`;
+    await call('folders.prepare', { folder: `${folder}/app` });
+    await writeFile(`${folder}/secret.txt`, 'secret');
+    await symlink(folder, `${folder}/app/up`);
+    const run = (method: string, params: object) => call(`files.${method}`, { folder, project: 'app', ...params });
+
+    assert.equal((await run('create', { path: 'src', directory: true })).status, 200);
+    assert.equal((await run('create', { path: 'src/a.js', directory: false })).status, 200);
+    const { version } = (await run('read', { path: 'src/a.js' })).body.result;
+    assert.equal((await run('write', { path: 'src/a.js', content: '  x\n\n', version })).status, 200);
+    assert.equal((await run('write', { path: 'src/a.js', content: 'late', version })).status, 422);
+    assert.equal((await run('read', { path: 'src/a.js' })).body.result.content, '  x\n\n');
+
+    for (const path of ['../secret.txt', 'up/secret.txt', 'src/../../secret.txt']) {
+        assert.equal((await run('read', { path })).status, 422, path);
+        assert.equal((await run('write', { path, content: 'no' })).status, 422, path);
+        assert.equal((await run('delete', { path })).status, 422, path);
+    }
+
+    assert.equal((await run('rename', { path: 'src/a.js', to: 'up/a.js' })).status, 422);
+    assert.equal((await run('delete', { path: '' })).status, 422);
+    assert.equal((await run('delete', { path: 'up' })).status, 200);
+    assert.equal((await run('rename', { path: 'src/a.js', to: 'src/b.js' })).status, 200);
+    assert.deepEqual((await run('list', { path: 'src' })).body.result, [{ name: 'b.js', directory: false }]);
+    assert.equal(await readFile(`${folder}/secret.txt`, 'utf8'), 'secret');
+});

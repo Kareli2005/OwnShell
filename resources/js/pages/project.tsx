@@ -1,9 +1,9 @@
 import { Link, setLayoutProps } from '@inertiajs/react';
-import { ArrowLeft } from 'lucide-react';
+import { ArrowLeft, Code } from 'lucide-react';
 import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
 import BasePage from '@/layouts/page/base-page';
-import { settings } from '@/routes';
+import { ide, settings } from '@/routes';
 import { index, show } from '@/routes/projects';
 
 type Props = {
@@ -31,12 +31,24 @@ export default function Project({
             title={`Projects / ${name}`}
             description={`${environment.name} · ${path}`}
             actions={
-                <Button variant="outline" size="sm" asChild>
-                    <Link href={index()}>
-                        <ArrowLeft />
-                        Back
-                    </Link>
-                </Button>
+                <div className="flex gap-2">
+                    <Button variant="outline" size="sm" asChild>
+                        <Link href={index()}>
+                            <ArrowLeft />
+                            Back
+                        </Link>
+                    </Button>
+                    <Button size="sm" asChild>
+                        <a
+                            href={ide([environment.id, name]).url}
+                            target="_blank"
+                            rel="noopener"
+                        >
+                            <Code />
+                            IDE mode
+                        </a>
+                    </Button>
+                </div>
             }
         >
             {terminalEnabled ? (
