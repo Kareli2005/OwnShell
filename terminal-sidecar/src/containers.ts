@@ -3,6 +3,7 @@ import { promisify } from 'node:util';
 
 const run = promisify(execFile);
 const LABEL = 'ownshell.environment';
+export const INSTANCE = process.env.OWNSHELL_INSTANCE || 'default';
 
 export type ContainerStatus = { state: string; detail: string };
 
@@ -14,13 +15,13 @@ const message = (error: unknown) => {
     return (stderr?.trim() || message).split('\n').slice(-3).join(' ').slice(0, 500);
 };
 
-/** Manages only the Docker containers that OwnShell created. */
+/** Manages only the Docker containers that this copy of OwnShell created. */
 export class Containers {
     private jobs = new Map<string, Job>();
 
     async list(): Promise<Record<string, ContainerStatus>> {
         const { stdout } = await run('docker', [
-            'ps', '-a', '--filter', `label=${LABEL}`, '--format', '{{.Names}}\t{{.State}}\t{{.Status}}',
+            'ps', '-a', '--filter', `label=${LABEL}=${INSTANCE}`, '--format', '{{.Names}}\t{{.State}}\t{{.Status}}',
         ], { timeout: 10_000 }).catch((error) => {
             throw new Error(message(error));
         });
@@ -55,7 +56,7 @@ export class Containers {
         this.jobs.set(name, job);
 
         run('docker', [
-            'run', '-d', '--init', '--name', name, '--hostname', name, '--label', `${LABEL}=1`,
+            'run', '-d', '--init', '--name', name, '--hostname', name, '--label', `${LABEL}=${INSTANCE}`,
             '--restart', 'unless-stopped', '--mount', `type=bind,source=${folder},target=/projects`,
             '--workdir', '/projects', '--entrypoint', 'sleep', image, 'infinity',
         ], { signal: abort.signal, maxBuffer: 16 * 1024 * 1024 }).then(

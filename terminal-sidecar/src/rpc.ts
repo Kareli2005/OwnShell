@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import type { AgentManager } from './agent.ts';
-import { Containers } from './containers.ts';
+import { Containers, INSTANCE } from './containers.ts';
 import { ProjectFiles } from './files.ts';
 import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, purgeable, removeIfEmpty, renameProject } from './folders.ts';
 import { SystemStats } from './stats.ts';
@@ -40,7 +40,7 @@ export function createRpc(secret: string, closeShells: CloseShells, agents: Agen
         'containers.stop': ({ names }) => containers.change((names as unknown[]).map(String), 'stop'),
         'containers.remove': ({ name }) => containers.remove(String(name)),
         'folders.prepare': ({ folder, fallback }) =>
-            prepareFolder(folder ? String(folder) : join(homedir(), 'ownshell', String(fallback).replace(/[^a-z0-9-]/g, ''))),
+            prepareFolder(folder ? String(folder) : join(homedir(), 'ownshell', INSTANCE, String(fallback).replace(/[^a-z0-9-]/g, ''))),
         'folders.list': ({ path }) => listFolders(path ? String(path) : homedir()),
         'projects.list': ({ folder }) => listProjects(String(folder)),
         'projects.create': ({ folder, name }) => createProject(String(folder), String(name)),
