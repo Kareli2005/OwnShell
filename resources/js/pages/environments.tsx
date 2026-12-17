@@ -1,13 +1,15 @@
 import { router, usePage, usePoll } from '@inertiajs/react';
-import { Play, Plus, Square } from 'lucide-react';
+import { Container, Pencil, Play, Plus, Server, Square } from 'lucide-react';
 import { useState } from 'react';
+import DeleteEnvironment from '@/components/environments/delete-environment';
 import EnvironmentDialog from '@/components/environments/environment-dialog';
-import EnvironmentCard from '@/components/environments/environment-card';
+import StatusBadge from '@/components/environments/status-badge';
 import type { Environment } from '@/components/environments/types';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import GridPage from '@/layouts/page/grid-page';
+import TablePage from '@/layouts/page/table-page';
+import type { Column } from '@/layouts/page/table-page';
 import { bulk, index } from '@/routes/environments';
 
 const POLL_INTERVAL = 4000;
@@ -39,8 +41,103 @@ export default function Environments({
             },
         );
 
+    const columns: Column<Environment>[] = [
+        {
+            key: 'select',
+            header: docker.length > 0 && (
+                <Checkbox
+                    checked={ids.length === docker.length}
+                    onCheckedChange={(checked) =>
+                        setSelected(checked === true ? docker : [])
+                    }
+                    aria-label="Select all Docker environments"
+                />
+            ),
+            cell: ({ id, name, type }) =>
+                type === 'docker' && (
+                    <Checkbox
+                        checked={ids.includes(id)}
+                        onCheckedChange={(checked) =>
+                            setSelected(
+                                checked === true
+                                    ? [...ids, id]
+                                    : ids.filter((other) => other !== id),
+                            )
+                        }
+                        aria-label={`Select ${name}`}
+                    />
+                ),
+            className: 'w-px',
+        },
+        {
+            key: 'name',
+            header: 'Name',
+            cell: ({ name, type, image }) => {
+                const Icon = type === 'docker' ? Container : Server;
+
+                return (
+                    <div className="flex items-center gap-2">
+                        <Icon className="size-4 shrink-0 text-muted-foreground" />
+                        <div>
+                            <p className="font-medium whitespace-nowrap">
+                                {name}
+                            </p>
+                            <p className="text-xs text-muted-foreground">
+                                {image ?? 'Runs directly on the server'}
+                            </p>
+                        </div>
+                    </div>
+                );
+            },
+        },
+        {
+            key: 'status',
+            header: 'Status',
+            cell: ({ state, detail }) => (
+                <div className="space-y-1">
+                    <StatusBadge state={state} />
+                    {detail && (
+                        <p className="max-w-xs text-xs break-words text-muted-foreground">
+                            {detail}
+                        </p>
+                    )}
+                </div>
+            ),
+        },
+        {
+            key: 'folder',
+            header: 'Projects folder',
+            cell: ({ folder }) => (
+                <span className="font-mono text-xs break-all text-muted-foreground">
+                    {folder}
+                </span>
+            ),
+        },
+        {
+            key: 'actions',
+            header: <span className="sr-only">Actions</span>,
+            cell: (environment) => (
+                <div className="flex justify-end">
+                    <EnvironmentDialog environment={environment}>
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={`Edit ${environment.name}`}
+                        >
+                            <Pencil />
+                        </Button>
+                    </EnvironmentDialog>
+                    {environment.type === 'docker' && (
+                        <DeleteEnvironment environment={environment} />
+                    )}
+                </div>
+            ),
+            className: 'w-px',
+        },
+    ];
+
     return (
-        <GridPage
+        <TablePage
             title="Environments"
             description="Where your projects live and their terminals run"
             actions={
@@ -51,32 +148,13 @@ export default function Environments({
                     </Button>
                 </EnvironmentDialog>
             }
+            columns={columns}
             items={environments}
             itemKey={({ id }) => id}
             empty="No environments yet."
-            renderItem={(environment) => (
-                <EnvironmentCard
-                    environment={environment}
-                    selected={ids.includes(environment.id)}
-                    onSelect={(checked) =>
-                        setSelected(
-                            checked
-                                ? [...ids, environment.id]
-                                : ids.filter((id) => id !== environment.id),
-                        )
-                    }
-                />
-            )}
             toolbar={
                 docker.length > 0 && (
-                    <div className="flex flex-wrap items-center gap-4 rounded-xl border bg-card px-4 py-3 shadow-xs">
-                        <Checkbox
-                            checked={ids.length === docker.length}
-                            onCheckedChange={(checked) =>
-                                setSelected(checked === true ? docker : [])
-                            }
-                            aria-label="Select all Docker environments"
-                        />
+                    <div className="flex flex-wrap items-center gap-2">
                         <p className="flex-1 text-sm text-muted-foreground">
                             {ids.length} selected
                         </p>
