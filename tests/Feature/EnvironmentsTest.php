@@ -94,13 +94,19 @@ test('bulk actions skip the server and recreate missing containers', function ()
     $this->post(route('environments.bulk'), ['action' => 'stop', 'ids' => [1]])->assertSessionHasErrors('action');
 });
 
-test('the server environment can not be deleted', function () {
-    fakeAgent([]);
+test('the server environment can be deleted and added back', function () {
+    fakeAgent(['folders.prepare' => '/srv/work']);
+    $add = ['type' => 'server', 'name' => 'This server', 'folder' => '/srv/work'];
 
-    $this->delete(route('environments.destroy', 1))->assertForbidden();
-    $this->delete(route('environments.destroy', dockerEnvironment()))->assertSessionHasNoErrors();
+    $this->post(route('environments.store'), [...$add, 'name' => 'Second'])->assertForbidden();
+    $this->delete(route('environments.destroy', 1))->assertSessionHasNoErrors();
 
-    expect(Environment::count())->toBe(1);
+    Http::assertSent(fn ($request) => $request['method'] === 'shells.close');
+    expect(Environment::count())->toBe(0);
+
+    $this->post(route('environments.store'), $add)->assertSessionHasNoErrors();
+
+    expect(Environment::sole()->type)->toBe('server');
 });
 
 test('server folders can be browsed', function () {

@@ -62,3 +62,20 @@ test('guests can not delete projects', function () {
 
     Http::assertNothingSent();
 });
+
+test('a project can be renamed', function () {
+    $this->actingAs(User::factory()->create())
+        ->put(route('projects.update', [1, 'demo']), ['name' => 'renamed'])
+        ->assertRedirect(route('projects.index'));
+
+    Http::assertSent(fn ($request) => $request['method'] === 'projects.rename'
+        && $request['params'] === ['folder' => '/srv/work', 'name' => 'demo', 'to' => 'renamed', 'container' => null]);
+});
+
+test('a project can not be renamed out of its folder', function () {
+    $this->actingAs(User::factory()->create())
+        ->put(route('projects.update', [1, 'demo']), ['name' => '../out'])
+        ->assertSessionHasErrors('name');
+
+    Http::assertNothingSent();
+});

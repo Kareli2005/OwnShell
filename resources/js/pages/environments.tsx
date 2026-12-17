@@ -126,9 +126,7 @@ export default function Environments({
                             <Pencil />
                         </Button>
                     </EnvironmentDialog>
-                    {environment.type === 'docker' && (
-                        <DeleteEnvironment environment={environment} />
-                    )}
+                    <DeleteEnvironment environment={environment} />
                 </div>
             ),
             className: 'w-px',
@@ -140,12 +138,22 @@ export default function Environments({
             title="Environments"
             description="Where your projects live and their terminals run"
             actions={
-                <EnvironmentDialog>
-                    <Button size="sm">
-                        <Plus />
-                        New environment
-                    </Button>
-                </EnvironmentDialog>
+                <div className="flex gap-2">
+                    {environments.every(({ type }) => type === 'docker') && (
+                        <EnvironmentDialog server>
+                            <Button size="sm" variant="outline">
+                                <Server />
+                                Add this server
+                            </Button>
+                        </EnvironmentDialog>
+                    )}
+                    <EnvironmentDialog>
+                        <Button size="sm">
+                            <Plus />
+                            New environment
+                        </Button>
+                    </EnvironmentDialog>
+                </div>
             }
             columns={columns}
             items={environments}

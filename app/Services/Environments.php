@@ -62,6 +62,16 @@ class Environments
         return $environment;
     }
 
+    /** Bring back the environment for this server. */
+    public function createServer(string $name, string $folder): Environment
+    {
+        return Environment::query()->create([
+            'name' => $name,
+            'type' => 'server',
+            'folder' => $this->agent->call('folders.prepare', ['folder' => $folder]),
+        ]);
+    }
+
     /** Rename an environment or move it to another folder, which replaces its container. */
     public function update(Environment $environment, string $name, string $folder): void
     {
@@ -96,10 +106,12 @@ class Environments
         $this->agent->call('containers.stop', ['names' => $environments->pluck('container')->all()]);
     }
 
-    /** Delete the container and keep the project files. */
+    /** Remove the container or close the server shells. Project files are kept. */
     public function delete(Environment $environment): void
     {
-        $this->agent->call('containers.remove', ['name' => $environment->container]);
+        $environment->isDocker()
+            ? $this->agent->call('containers.remove', ['name' => $environment->container])
+            : $this->agent->call('shells.close', ['folder' => $environment->folder]);
         $environment->delete();
     }
 

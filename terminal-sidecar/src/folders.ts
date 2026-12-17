@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { access, mkdir, readdir, realpath, rename, stat } from 'node:fs/promises';
+import { access, lstat, mkdir, readdir, realpath, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export type Project = { name: string; isRepository: boolean; modifiedAt: number };
@@ -52,10 +52,14 @@ export async function listProjects(folder: string): Promise<Project[]> {
     return projects.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 }
 
-export async function createProject(folder: string, name: string): Promise<void> {
+function assertName(name: string): void {
     if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(name)) {
         throw new Error('This is not a valid project name.');
     }
+}
+
+export async function createProject(folder: string, name: string): Promise<void> {
+    assertName(name);
 
     await mkdir(join(folder, name)).catch(() => {
         throw new Error('This folder exists or can not be created.');
@@ -66,8 +70,8 @@ export function holdsOwnShell(path: string): boolean {
     return `${import.meta.dirname}/`.startsWith(`${path}/`);
 }
 
-/** Hide a project by renaming its folder. No files are erased. */
-export async function hideProject(folder: string, name: string): Promise<void> {
+/** The real path of an existing project that does not hold OwnShell. */
+async function movable(folder: string, name: string): Promise<{ root: string; path: string }> {
     const projects = await listProjects(folder);
 
     if (!projects.some((project) => project.name === name)) {
@@ -75,12 +79,33 @@ export async function hideProject(folder: string, name: string): Promise<void> {
     }
 
     const root = await realpath(folder);
+    const path = join(root, name);
 
-    if (holdsOwnShell(join(root, name))) {
-        throw new Error('This folder contains OwnShell itself, so it can not be deleted here.');
+    if (holdsOwnShell(path)) {
+        throw new Error('This folder contains OwnShell itself, so it can not be changed here.');
     }
 
-    await rename(join(root, name), join(root, `.deleted-${Date.now()}-${name}`)).catch(() => {
+    return { root, path };
+}
+
+export async function renameProject(folder: string, name: string, to: string): Promise<void> {
+    assertName(to);
+    const { root, path } = await movable(folder, name);
+
+    if (await lstat(join(root, to)).then(() => true, () => false)) {
+        throw new Error('Something with this name already exists.');
+    }
+
+    await rename(path, join(root, to)).catch(() => {
+        throw new Error('This project can not be renamed.');
+    });
+}
+
+/** Hide a project by renaming its folder. No files are erased. */
+export async function hideProject(folder: string, name: string): Promise<void> {
+    const { root, path } = await movable(folder, name);
+
+    await rename(path, join(root, `.deleted-${Date.now()}-${name}`)).catch(() => {
         throw new Error('This project can not be deleted.');
     });
 }

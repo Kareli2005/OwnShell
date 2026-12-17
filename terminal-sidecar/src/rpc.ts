@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Containers } from './containers.ts';
-import { createProject, hideProject, listFolders, listProjects, prepareFolder } from './folders.ts';
+import { createProject, hideProject, listFolders, listProjects, prepareFolder, renameProject } from './folders.ts';
 import { validateToken } from './tokenValidator.ts';
 
 type Params = Record<string, unknown>;
@@ -12,6 +12,9 @@ const BODY_LIMIT = 64 * 1024;
 
 /** Answers signed requests from Laravel about containers and folders. */
 export function createRpc(secret: string, closeShells: CloseShells, containers = new Containers()) {
+    const closeProject = ({ folder, name, container }: Params) =>
+        closeShells(join(container ? '/projects' : String(folder), String(name)), container ? String(container) : null);
+
     const methods: Record<string, (params: Params) => unknown> = {
         'containers.list': () => containers.list(),
         'containers.create': ({ name, image, folder }) => containers.create(String(name), String(image), String(folder)),
@@ -23,10 +26,17 @@ export function createRpc(secret: string, closeShells: CloseShells, containers =
         'folders.list': ({ path }) => listFolders(path ? String(path) : homedir()),
         'projects.list': ({ folder }) => listProjects(String(folder)),
         'projects.create': ({ folder, name }) => createProject(String(folder), String(name)),
-        'projects.delete': async ({ folder, name, container }) => {
-            await hideProject(String(folder), String(name));
-            closeShells(join(container ? '/projects' : String(folder), String(name)), container ? String(container) : null);
+        'projects.rename': async (params) => {
+            if (params.to !== params.name) {
+                await renameProject(String(params.folder), String(params.name), String(params.to));
+                closeProject(params);
+            }
         },
+        'projects.delete': async (params) => {
+            await hideProject(String(params.folder), String(params.name));
+            closeProject(params);
+        },
+        'shells.close': ({ folder }) => closeShells(String(folder), null),
     };
 
     return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {

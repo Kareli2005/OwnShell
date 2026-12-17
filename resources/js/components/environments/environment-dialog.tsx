@@ -17,41 +17,56 @@ const images = [
 
 type Props = {
     environment?: Environment;
+    server?: boolean;
     children: ReactNode;
 };
 
-/** Creates a Docker environment, or edits the given environment. */
-export default function EnvironmentDialog({ environment, children }: Props) {
+/** Creates a Docker environment or this server's one, or edits the given environment. */
+export default function EnvironmentDialog({
+    environment,
+    server = false,
+    children,
+}: Props) {
     return (
         <FormDialog
             trigger={children}
             title={
                 environment
                     ? `Edit ${environment.name}`
-                    : 'New Docker environment'
+                    : server
+                      ? 'Add this server'
+                      : 'New Docker environment'
             }
             description={
                 environment?.type === 'docker'
                     ? 'Changing the folder replaces the container. Anything installed inside it is lost, and project files stay where they are.'
                     : environment
                       ? 'Project files stay where they are when you change the folder.'
-                      : 'A container with its own tools and its own projects folder.'
+                      : server
+                        ? 'Terminals run directly on the server.'
+                        : 'A container with its own tools and its own projects folder.'
             }
             submitLabel={environment ? 'Save' : 'Create'}
             form={environment ? update.form(environment.id) : store.form()}
         >
             {(errors) => (
                 <>
+                    {server && (
+                        <input type="hidden" name="type" value="server" />
+                    )}
                     <Field id="name" label="Name" error={errors.name}>
                         <Input
                             id="name"
                             name="name"
-                            defaultValue={environment?.name}
+                            defaultValue={
+                                environment?.name ??
+                                (server ? 'This server' : '')
+                            }
                             maxLength={50}
                             required
                         />
                     </Field>
-                    {!environment && (
+                    {!environment && !server && (
                         <Field
                             id="image"
                             label="Docker image"
@@ -80,8 +95,12 @@ export default function EnvironmentDialog({ environment, children }: Props) {
                             id="folder"
                             name="folder"
                             defaultValue={environment?.folder}
-                            placeholder="Leave empty for ~/ownshell/name"
-                            required={Boolean(environment)}
+                            placeholder={
+                                server
+                                    ? '/projects'
+                                    : 'Leave empty for ~/ownshell/name'
+                            }
+                            required={Boolean(environment) || server}
                         />
                     </Field>
                 </>

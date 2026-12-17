@@ -38,6 +38,17 @@ class Projects
         $this->agent->call('projects.create', ['folder' => $environment->folder, 'name' => $name]);
     }
 
+    /** Rename a project folder. Its open terminals close. */
+    public function rename(Environment $environment, string $name, string $to): void
+    {
+        $this->agent->call('projects.rename', [
+            'folder' => $environment->folder,
+            'name' => $name,
+            'to' => $to,
+            'container' => $environment->container,
+        ]);
+    }
+
     /** Hide a project folder. Its files stay on the server. */
     public function delete(Environment $environment, string $name): void
     {

@@ -95,3 +95,16 @@ test('the folder that holds OwnShell is recognised', () => {
     assert.equal(holdsOwnShell(join(import.meta.dirname, '../..')), true);
     assert.equal(holdsOwnShell('/srv/work'), false);
 });
+
+test('a project can be renamed without replacing another', async () => {
+    const folder = `${base}/rename`;
+    await call('folders.prepare', { folder: `${folder}/one` });
+    await call('folders.prepare', { folder: `${folder}/taken` });
+
+    for (const to of ['taken', '..', 'a/b', '.hidden', '']) {
+        assert.equal((await call('projects.rename', { folder, name: 'one', to })).status, 422, to);
+    }
+
+    assert.equal((await call('projects.rename', { folder, name: 'one', to: 'two' })).status, 200);
+    assert.deepEqual((await readdir(folder)).sort(), ['taken', 'two']);
+});

@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { Folder, FolderGit2 } from 'lucide-react';
 import ConfirmDelete from '@/components/confirm-delete';
+import EditProjectDialog from '@/components/projects/edit-project-dialog';
 import NewProjectDialog from '@/components/projects/new-project-dialog';
 import type { Project, ProjectGroup } from '@/components/projects/types';
 import TablePage from '@/layouts/page/table-page';
@@ -48,13 +49,19 @@ const columns: Column<Row>[] = [
         key: 'actions',
         header: <span className="sr-only">Actions</span>,
         cell: (row) => (
-            <ConfirmDelete
-                name={row.project.name}
-                url={destroy(route(row)).url}
-                description={`It disappears from OwnShell and its terminal closes. The files are kept in a hidden folder named .deleted-… in ${row.environment.folder}.`}
-            />
+            <div className="flex justify-end">
+                <EditProjectDialog
+                    environmentId={row.environment.id}
+                    name={row.project.name}
+                />
+                <ConfirmDelete
+                    name={row.project.name}
+                    url={destroy(route(row)).url}
+                    description={`It disappears from OwnShell and its terminal closes. The files are kept in a hidden folder named .deleted-… in ${row.environment.folder}.`}
+                />
+            </div>
         ),
-        className: 'w-px text-right',
+        className: 'w-px',
     },
 ];
 

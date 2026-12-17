@@ -69,7 +69,7 @@ export class PtyManager {
     /** Close the shells that were opened in one project. */
     closeIn(cwd: string, container: string | null): void {
         this.sessions.forEach(({ pty, target }) => {
-            if (target.cwd === cwd && (target.container ?? null) === container) {
+            if ((target.cwd === cwd || target.cwd.startsWith(`${cwd}/`)) && (target.container ?? null) === container) {
                 pty.kill('SIGHUP');
             }
         });

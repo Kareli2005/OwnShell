@@ -26,6 +26,10 @@ class EnvironmentController extends Controller
 
     public function store(Request $request): RedirectResponse
     {
+        if ($request->input('type') === 'server') {
+            return $this->storeServer($request);
+        }
+
         $data = $request->validate([
             'name' => ['required', 'string', 'max:50', Rule::unique(Environment::class)],
             'image' => ['required', 'string', 'max:255', 'regex:/^[a-z0-9][A-Za-z0-9._\/:@-]*$/'],
@@ -33,6 +37,18 @@ class EnvironmentController extends Controller
         ]);
 
         return $this->attempt('folder', 'Creating the environment.', fn () => $this->environments->create($data['name'], $data['image'], $data['folder'] ?? null));
+    }
+
+    private function storeServer(Request $request): RedirectResponse
+    {
+        abort_if(Environment::query()->where('type', 'server')->exists(), 403, 'This server is already listed.');
+
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:50', Rule::unique(Environment::class)],
+            'folder' => ['required', ...self::FOLDER],
+        ]);
+
+        return $this->attempt('folder', 'This server was added.', fn () => $this->environments->createServer($data['name'], $data['folder']));
     }
 
     public function update(Request $request, Environment $environment): RedirectResponse
@@ -66,8 +82,6 @@ class EnvironmentController extends Controller
 
     public function destroy(Environment $environment): RedirectResponse
     {
-        abort_unless($environment->isDocker(), 403, 'The server environment can not be deleted.');
-
         return $this->attempt('delete', 'Environment deleted. Its project files were kept.', fn () => $this->environments->delete($environment));
     }
 

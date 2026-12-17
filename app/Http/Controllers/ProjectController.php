@@ -54,6 +54,23 @@ class ProjectController extends Controller
         return to_route('projects.index');
     }
 
+    public function update(Request $request, Environment $environment, string $project): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:100', 'regex:'.Projects::NAME_PATTERN],
+        ]);
+
+        try {
+            $this->projects->rename($environment, $project, $data['name']);
+        } catch (AgentException $exception) {
+            throw ValidationException::withMessages(['name' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => 'Project saved.']);
+
+        return to_route('projects.index');
+    }
+
     public function destroy(Environment $environment, string $project): RedirectResponse
     {
         try {
