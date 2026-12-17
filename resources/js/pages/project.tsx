@@ -7,14 +7,14 @@ import { ide, settings } from '@/routes';
 import { index, show } from '@/routes/projects';
 
 type Props = {
-    name: string;
+    projectName: string;
     environment: { id: number; name: string };
     path: string;
     terminalEnabled: boolean;
 };
 
 export default function Project({
-    name,
+    projectName: name,
     environment,
     path,
     terminalEnabled,

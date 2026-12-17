@@ -21,7 +21,7 @@ test('guests can not open the ide or its files', function () {
 test('the ide opens for an existing project only', function () {
     $this->actingAs(User::factory()->create());
 
-    $this->get(route('ide', [1, 'demo']))->assertInertia(fn (Assert $page) => $page->component('ide')->where('name', 'demo'));
+    $this->get(route('ide', [1, 'demo']))->assertInertia(fn (Assert $page) => $page->component('ide')->where('projectName', 'demo')->where('name', config('app.name')));
     $this->get(route('ide', [1, 'missing']))->assertNotFound();
 });
 

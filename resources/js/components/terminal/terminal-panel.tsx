@@ -31,11 +31,11 @@ export default function TerminalPanel({
     return (
         <div
             className={cn(
-                'overflow-hidden bg-neutral-950 text-neutral-200',
+                'overflow-hidden bg-background text-foreground',
                 fill ? 'flex h-full flex-col' : 'rounded-xl border shadow-xs',
             )}
         >
-            <div className="flex items-center gap-2 border-b border-neutral-800 px-4 py-2 text-sm">
+            <div className="flex items-center gap-2 border-b px-4 py-2 text-sm">
                 <span
                     className={cn(
                         'size-2 rounded-full',

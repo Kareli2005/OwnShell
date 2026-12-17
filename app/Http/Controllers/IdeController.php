@@ -20,7 +20,7 @@ class IdeController extends Controller
         }
 
         return Inertia::render('ide', [
-            'name' => $project,
+            'projectName' => $project,
             'environment' => $environment->only('id', 'name'),
             'terminalEnabled' => $features->enabled('terminal'),
         ]);

@@ -31,7 +31,7 @@ class ProjectController extends Controller
         }
 
         return Inertia::render('project', [
-            'name' => $project,
+            'projectName' => $project,
             'environment' => $environment->only('id', 'name'),
             'path' => $environment->path($project),
             'terminalEnabled' => $features->enabled('terminal'),

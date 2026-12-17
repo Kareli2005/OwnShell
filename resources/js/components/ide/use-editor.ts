@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { monaco } from '@/components/ide/monaco';
+import { useDark } from '@/hooks/use-dark';
 import { api } from '@/lib/api';
 import { show, update } from '@/routes/ide/files';
 
@@ -24,6 +25,7 @@ export function useEditor(project: [number, string]) {
     const [active, setActive] = useState<string>();
     const [tabs, setTabs] = useState<Tab[]>([]);
     const [conflict, setConflict] = useState<string>();
+    const dark = useDark();
 
     const markDirty = (path: string) => {
         const buffer = buffers.current.get(path);
@@ -160,10 +162,8 @@ export function useEditor(project: [number, string]) {
     });
 
     useEffect(() => {
-        const dark = document.documentElement.classList.contains('dark');
         const instance = monaco.editor.create(container.current!, {
             model: null,
-            theme: dark ? 'vs-dark' : 'vs',
             automaticLayout: true,
             fontSize: 14,
             minimap: { enabled: false },
@@ -182,6 +182,10 @@ export function useEditor(project: [number, string]) {
             open.clear();
         };
     }, []);
+
+    useEffect(() => {
+        monaco.editor.setTheme(dark ? 'vs-dark' : 'vs');
+    }, [dark]);
 
     return {
         container,

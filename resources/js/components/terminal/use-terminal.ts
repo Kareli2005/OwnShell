@@ -1,6 +1,7 @@
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { useEffect, useRef, useState } from 'react';
+import { useDark } from '@/hooks/use-dark';
 import { token as tokenRoute } from '@/routes/terminal';
 
 export type Status = 'connecting' | 'connected' | 'exited' | 'error';
@@ -11,6 +12,17 @@ type Message = {
 };
 
 const RETRY_DELAY = 2000;
+
+const themes = {
+    dark: { background: '#0a0a0a' },
+    light: {
+        background: '#ffffff',
+        foreground: '#171717',
+        cursor: '#171717',
+        cursorAccent: '#ffffff',
+        selectionBackground: '#bfdbfe',
+    },
+};
 
 async function fetchToken(
     environment: number,
@@ -44,18 +56,21 @@ export function useTerminal(environment: number, project: string) {
     const [status, setStatus] = useState<Status>('connecting');
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
+    const screen = useRef<Terminal>(null);
+    const dark = useDark();
 
     useEffect(() => {
         const terminal = new Terminal({
             cursorBlink: true,
             fontSize: 14,
-            theme: { background: '#0a0a0a' },
+            minimumContrastRatio: 4.5,
         });
         const fit = new FitAddon();
         let socket: WebSocket | undefined;
         let retry: number | undefined;
         let finished = false;
 
+        screen.current = terminal;
         terminal.loadAddon(fit);
         terminal.open(container.current!);
         fit.fit();
@@ -155,6 +170,12 @@ export function useTerminal(environment: number, project: string) {
             terminal.dispose();
         };
     }, [environment, project, attempt]);
+
+    useEffect(() => {
+        if (screen.current) {
+            screen.current.options.theme = themes[dark ? 'dark' : 'light'];
+        }
+    }, [dark, environment, project, attempt]);
 
     const restart = () => {
         setError(null);

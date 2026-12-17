@@ -1,21 +1,26 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import { Save, SquareTerminal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import AppLogoIcon from '@/components/app-logo-icon';
+import AppLogo from '@/components/app-logo';
 import FileTree from '@/components/ide/file-tree';
 import { useEditor } from '@/components/ide/use-editor';
 import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import { dashboard } from '@/routes';
 import { show } from '@/routes/projects';
 
 type Props = {
-    name: string;
+    projectName: string;
     environment: { id: number; name: string };
     terminalEnabled: boolean;
 };
 
-export default function Ide({ name, environment, terminalEnabled }: Props) {
+export default function Ide({
+    projectName: name,
+    environment,
+    terminalEnabled,
+}: Props) {
     const project: [number, string] = [environment.id, name];
     const editor = useEditor(project);
     const [terminal, setTerminal] = useState(true);
@@ -37,10 +42,24 @@ export default function Ide({ name, environment, terminalEnabled }: Props) {
             <Head title={`${name} - IDE`} />
 
             <header className="flex items-center gap-3 border-b px-3 py-2 text-sm">
-                <Link href={show(project)} aria-label="Back to the project">
-                    <AppLogoIcon className="size-6 fill-current" />
-                </Link>
-                <span className="truncate font-medium">{name}</span>
+                <a
+                    href={dashboard().url}
+                    target="_blank"
+                    rel="noopener"
+                    aria-label="Dashboard"
+                    className="flex shrink-0 items-center gap-1"
+                >
+                    <AppLogo />
+                </a>
+                <span className="text-muted-foreground">/</span>
+                <a
+                    href={show(project).url}
+                    target="_blank"
+                    rel="noopener"
+                    className="truncate font-medium hover:underline"
+                >
+                    {name}
+                </a>
                 <span className="truncate text-muted-foreground">
                     {environment.name}
                 </span>

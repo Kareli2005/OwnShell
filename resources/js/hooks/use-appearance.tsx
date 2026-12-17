@@ -85,6 +85,14 @@ export function initializeTheme(): void {
 
     // Set up system theme change listener
     mediaQuery()?.addEventListener('change', handleSystemThemeChange);
+
+    window.addEventListener('storage', ({ key }) => {
+        if (key === 'appearance') {
+            currentAppearance = getStoredAppearance();
+            applyTheme(currentAppearance);
+            notify();
+        }
+    });
 }
 
 export function useAppearance(): UseAppearanceReturn {
