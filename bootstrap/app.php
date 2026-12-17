@@ -18,7 +18,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
-        $middleware->trimStrings(except: ['content']);
+        $middleware->trimStrings(except: ['content', 'data']);
 
         $middleware->web(append: [
             EnforceAccessRules::class,

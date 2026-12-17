@@ -162,3 +162,17 @@ test('purging erases projects but keeps loose files', async () => {
     assert.deepEqual((await readdir(folder)).sort(), ['.config', 'notes.txt']);
     assert.equal((await call('projects.purge', { folder: `${folder}/missing` })).status, 200);
 });
+
+test('files can be uploaded and searched without leaving the project', async () => {
+    const folder = `${base}/upload`;
+    await call('folders.prepare', { folder: `${folder}/app/node_modules/dep` });
+    await writeFile(`${folder}/app/node_modules/dep/index.js`, '');
+    const run = (method: string, params: object) => call(`files.${method}`, { folder, project: 'app', ...params });
+    const data = Buffer.from([0, 1, 2]).toString('base64');
+
+    assert.equal((await run('upload', { path: 'image.bin', data })).status, 200);
+    assert.deepEqual([...(await readFile(`${folder}/app/image.bin`))], [0, 1, 2]);
+    assert.equal((await run('upload', { path: 'image.bin', data })).status, 422);
+    assert.equal((await run('upload', { path: '../out.bin', data })).status, 422);
+    assert.deepEqual((await run('all', {})).body.result, ['image.bin']);
+});

@@ -40,6 +40,8 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('ide/{environment}/{project}', IdeController::class)->name('ide');
     Route::controller(FileController::class)->prefix('api/ide/{environment}/{project}')->name('ide.files.')->group(function () {
         Route::get('files', 'index')->name('index');
+        Route::get('all', 'all')->name('all');
+        Route::post('upload', 'upload')->name('upload');
         Route::get('file', 'show')->name('show');
         Route::put('file', 'update')->name('update');
         Route::post('file', 'store')->name('store');

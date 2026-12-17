@@ -1,9 +1,13 @@
 import { Head } from '@inertiajs/react';
-import { Save, SquareTerminal, X } from 'lucide-react';
+import { PanelLeft, Save, Search, SquareTerminal, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import AppLogo from '@/components/app-logo';
 import FileTree from '@/components/ide/file-tree';
+import QuickOpen from '@/components/ide/quick-open';
+import ShortcutsDialog from '@/components/ide/shortcuts-dialog';
 import { useEditor } from '@/components/ide/use-editor';
+import { useResize } from '@/components/ide/use-resize';
+import { useShortcuts } from '@/components/ide/use-shortcuts';
 import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -24,7 +28,50 @@ export default function Ide({
     const project: [number, string] = [environment.id, name];
     const editor = useEditor(project);
     const [terminal, setTerminal] = useState(true);
+    const [files, setFiles] = useState(true);
+    const [finding, setFinding] = useState(false);
+    const [revision, setRevision] = useState(0);
     const unsaved = editor.hasUnsaved();
+    const sidebar = useResize('ide.sidebar', 256, [160, 600], (e) => e.clientX);
+    const dock = useResize(
+        'ide.terminal',
+        280,
+        [120, 700],
+        (e) => window.innerHeight - e.clientY,
+    );
+
+    useShortcuts({
+        'mod+KeyS': () => void editor.save(),
+        'mod+KeyP': () => setFinding(true),
+        'mod+KeyB': () => setFiles((shown) => !shown),
+        'mod+Backquote': () => setTerminal((shown) => !shown),
+        'alt+KeyW': () => editor.active && editor.close(editor.active),
+        'alt+BracketLeft': () => editor.step(-1),
+        'alt+BracketRight': () => editor.step(1),
+        'alt+KeyN': () =>
+            document
+                .querySelector<HTMLElement>(
+                    '[data-root-actions] [aria-label="New file"]',
+                )
+                ?.click(),
+    });
+
+    // A file dropped beside a drop target must not replace the page.
+    useEffect(() => {
+        const ignore = (event: DragEvent) => {
+            if (event.dataTransfer?.types.includes('Files')) {
+                event.preventDefault();
+            }
+        };
+
+        window.addEventListener('dragover', ignore);
+        window.addEventListener('drop', ignore);
+
+        return () => {
+            window.removeEventListener('dragover', ignore);
+            window.removeEventListener('drop', ignore);
+        };
+    }, []);
 
     useEffect(() => {
         if (!unsaved) {
@@ -64,9 +111,30 @@ export default function Ide({
                     {environment.name}
                 </span>
                 <Button
+                    size="icon"
+                    variant="ghost"
+                    className="ml-auto size-8"
+                    aria-label="Show or hide the files"
+                    title="Files (Ctrl+B)"
+                    aria-pressed={files}
+                    onClick={() => setFiles(!files)}
+                >
+                    <PanelLeft />
+                </Button>
+                <Button
+                    size="icon"
+                    variant="ghost"
+                    className="size-8"
+                    aria-label="Open a file by name"
+                    title="Open a file (Ctrl+P)"
+                    onClick={() => setFinding(true)}
+                >
+                    <Search />
+                </Button>
+                <ShortcutsDialog />
+                <Button
                     size="sm"
                     variant="outline"
-                    className="ml-auto"
                     disabled={!editor.active}
                     onClick={() => void editor.save()}
                 >
@@ -87,16 +155,30 @@ export default function Ide({
             </header>
 
             <div className="flex min-h-0 flex-1">
-                <aside className="w-64 shrink-0 border-r max-md:w-44">
+                <aside
+                    className={cn(
+                        'relative shrink-0 border-r',
+                        !files && 'hidden',
+                    )}
+                    style={{ width: sidebar.value }}
+                >
                     <FileTree
                         project={project}
                         active={editor.active}
+                        revision={revision}
+                        onChange={() => setRevision((value) => value + 1)}
                         onOpen={(path) => void editor.open(path)}
                         canRename={(path) =>
                             !editor.hasUnsaved(path) ||
                             window.confirm('Unsaved changes will be lost.')
                         }
                         onGone={editor.forget}
+                    />
+                    <div
+                        role="separator"
+                        aria-orientation="vertical"
+                        className="absolute inset-y-0 -right-1 z-10 w-2 cursor-col-resize hover:bg-primary/20"
+                        onPointerDown={sidebar.onPointerDown}
                     />
                 </aside>
 
@@ -108,6 +190,26 @@ export default function Ide({
                         {editor.tabs.map(({ path, dirty }) => (
                             <div
                                 key={path}
+                                draggable
+                                onDragStart={(event) =>
+                                    event.dataTransfer.setData(
+                                        'application/x-ownshell-tab',
+                                        path,
+                                    )
+                                }
+                                onDragOver={(event) => event.preventDefault()}
+                                onDrop={(event) => {
+                                    event.preventDefault();
+                                    editor.reorder(
+                                        event.dataTransfer.getData(
+                                            'application/x-ownshell-tab',
+                                        ),
+                                        path,
+                                    );
+                                }}
+                                onAuxClick={(event) =>
+                                    event.button === 1 && editor.close(path)
+                                }
                                 className={cn(
                                     'flex items-center gap-1 border-r pr-1',
                                     editor.active === path
@@ -174,7 +276,16 @@ export default function Ide({
                     </div>
 
                     {terminalEnabled && terminal && (
-                        <div className="h-2/5 shrink-0 border-t">
+                        <div
+                            className="relative max-h-[75%] shrink-0 border-t"
+                            style={{ height: dock.value }}
+                        >
+                            <div
+                                role="separator"
+                                aria-orientation="horizontal"
+                                className="absolute inset-x-0 -top-1 z-10 h-2 cursor-row-resize hover:bg-primary/20"
+                                onPointerDown={dock.onPointerDown}
+                            />
                             <TerminalPanel
                                 environment={environment.id}
                                 project={name}
@@ -184,6 +295,14 @@ export default function Ide({
                     )}
                 </main>
             </div>
+
+            {finding && (
+                <QuickOpen
+                    project={project}
+                    onClose={() => setFinding(false)}
+                    onOpen={(path) => void editor.open(path)}
+                />
+            )}
         </div>
     );
 }

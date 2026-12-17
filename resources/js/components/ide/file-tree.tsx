@@ -1,3 +1,4 @@
+import { usePage } from '@inertiajs/react';
 import {
     ChevronRight,
     File,
@@ -9,9 +10,11 @@ import {
     RefreshCw,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, DragEvent, KeyboardEvent } from 'react';
+import { toast } from 'sonner';
 import ConfirmDelete from '@/components/confirm-delete';
 import NameDialog from '@/components/ide/name-dialog';
+import { uploadDrop } from '@/components/ide/upload';
 import { Button } from '@/components/ui/button';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
@@ -22,14 +25,29 @@ type Entry = { name: string; directory: boolean };
 type Props = {
     project: [number, string];
     active?: string;
+    revision: number;
     onOpen: (path: string) => void;
-    /** Called before a file or folder is renamed; false stops it. */
+    /** Called before a file or folder is renamed or moved; false stops it. */
     canRename: (path: string) => boolean;
     onGone: (path: string) => void;
+    onChange: () => void;
 };
+
+type Tree = Props & {
+    expanded: Set<string>;
+    expand: (path: string, open: boolean) => void;
+    /** The folder a drag is over; an empty string is the project itself. */
+    over?: string;
+    dragOver: (event: DragEvent, folder: string) => void;
+    drop: (event: DragEvent, folder: string) => void;
+};
+
+const DRAGGED = 'application/x-ownshell-path';
 
 const join = (parent: string, name: string) =>
     parent ? `${parent}/${name}` : name;
+
+const parentOf = (path: string) => path.split('/').slice(0, -1).join('/');
 
 function Action(props: ComponentProps<typeof Button>) {
     return <Button variant="ghost" size="icon" className="size-6" {...props} />;
@@ -72,18 +90,36 @@ function Row({
     entry,
     parent,
     depth,
-    reload,
     ...tree
-}: Props & {
-    entry: Entry;
-    parent: string;
-    depth: number;
-    reload: () => void;
-}) {
-    const [open, setOpen] = useState(false);
-    const [version, setVersion] = useState(0);
+}: Tree & { entry: Entry; parent: string; depth: number }) {
+    const { confirmDelete } = usePage<{ confirmDelete: boolean }>().props;
     const path = join(parent, entry.name);
+    const open = entry.directory && tree.expanded.has(path);
+    const target = entry.directory ? path : parent;
     const Icon = entry.directory ? (open ? FolderOpen : Folder) : File;
+
+    const keys = (event: KeyboardEvent<HTMLButtonElement>) => {
+        const action = { F2: 'Rename', Delete: 'Delete' }[event.key];
+
+        if (!action) {
+            return;
+        }
+
+        event.preventDefault();
+
+        // One key press must never delete on its own.
+        if (
+            action === 'Delete' &&
+            !confirmDelete &&
+            !window.confirm(`Permanently delete ${path}?`)
+        ) {
+            return;
+        }
+
+        event.currentTarget.parentElement
+            ?.querySelector<HTMLElement>(`[aria-label^="${action} "]`)
+            ?.click();
+    };
 
     return (
         <li>
@@ -91,14 +127,25 @@ function Row({
                 className={cn(
                     'group flex items-center pr-1 hover:bg-muted',
                     tree.active === path && 'bg-muted',
+                    entry.directory && tree.over === path && 'bg-primary/15',
                 )}
+                draggable
+                onDragStart={(event) => {
+                    event.dataTransfer.setData(DRAGGED, path);
+                    event.dataTransfer.effectAllowed = 'move';
+                }}
+                onDragOver={(event) => tree.dragOver(event, target)}
+                onDrop={(event) => tree.drop(event, target)}
             >
                 <button
                     type="button"
                     className="flex min-w-0 flex-1 items-center gap-1.5 py-1 text-left"
                     style={{ paddingLeft: depth * 12 + 8 }}
+                    onKeyDown={keys}
                     onClick={() =>
-                        entry.directory ? setOpen(!open) : tree.onOpen(path)
+                        entry.directory
+                            ? tree.expand(path, !open)
+                            : tree.onOpen(path)
                     }
                 >
                     <ChevronRight
@@ -117,8 +164,8 @@ function Row({
                             project={tree.project}
                             parent={path}
                             onDone={(created, directory) => {
-                                setOpen(true);
-                                setVersion(version + 1);
+                                tree.expand(path, true);
+                                tree.onChange();
 
                                 if (!directory) {
                                     tree.onOpen(created);
@@ -145,7 +192,7 @@ function Row({
                                 to: join(parent, name),
                             });
                             tree.onGone(path);
-                            reload();
+                            tree.onChange();
                         }}
                     />
                     <ConfirmDelete
@@ -158,14 +205,12 @@ function Row({
                                 confirmation,
                             });
                             tree.onGone(path);
-                            reload();
+                            tree.onChange();
                         }}
                     />
                 </span>
             </div>
-            {open && (
-                <Branch key={version} {...tree} path={path} depth={depth + 1} />
-            )}
+            {open && <Branch {...tree} path={path} depth={depth + 1} />}
         </li>
     );
 }
@@ -174,11 +219,11 @@ function Branch({
     path,
     depth,
     ...tree
-}: Props & { path: string; depth: number }) {
+}: Tree & { path: string; depth: number }) {
     const [entries, setEntries] = useState<Entry[]>();
     const [error, setError] = useState<string>();
-    const [version, setVersion] = useState(0);
     const [environment, project] = tree.project;
+    const { revision } = tree;
 
     useEffect(() => {
         let current = true;
@@ -196,7 +241,7 @@ function Branch({
         return () => {
             current = false;
         };
-    }, [environment, project, path, version]);
+    }, [environment, project, path, revision]);
 
     if (error) {
         return <p className="px-3 py-1 text-destructive">{error}</p>;
@@ -211,44 +256,135 @@ function Branch({
                     entry={entry}
                     parent={path}
                     depth={depth}
-                    reload={() => setVersion((value) => value + 1)}
                 />
             ))}
         </ul>
     );
 }
 
-export default function FileTree(tree: Props) {
-    const [version, setVersion] = useState(0);
-    const refresh = () => setVersion((value) => value + 1);
+export default function FileTree(props: Props) {
+    const [expanded, setExpanded] = useState(new Set<string>());
+    const [over, setOver] = useState<string>();
+
+    const expand = (path: string, open: boolean) =>
+        setExpanded((paths) => {
+            const next = new Set(paths);
+
+            if (open) {
+                next.add(path);
+            } else {
+                next.delete(path);
+            }
+
+            return next;
+        });
+
+    const move = async (path: string, folder: string) => {
+        const name = path.split('/').at(-1)!;
+
+        if (
+            parentOf(path) === folder ||
+            folder === path ||
+            folder.startsWith(`${path}/`) ||
+            !props.canRename(path)
+        ) {
+            return;
+        }
+
+        try {
+            await api(rename(props.project), { path, to: join(folder, name) });
+            props.onGone(path);
+            expand(folder, true);
+        } catch (error) {
+            toast.error((error as Error).message);
+        }
+
+        props.onChange();
+    };
+
+    const dragOver = (event: DragEvent, folder: string) => {
+        const { types } = event.dataTransfer;
+
+        if (types.includes(DRAGGED) || types.includes('Files')) {
+            event.preventDefault();
+            event.stopPropagation();
+            setOver(folder);
+        }
+    };
+
+    const drop = (event: DragEvent, folder: string) => {
+        event.preventDefault();
+        event.stopPropagation();
+        setOver(undefined);
+
+        const path = event.dataTransfer.getData(DRAGGED);
+
+        if (path) {
+            void move(path, folder);
+
+            return;
+        }
+
+        const uploading = toast.loading('Uploading…');
+
+        void uploadDrop(props.project, event.dataTransfer, folder).then(
+            (problems) => {
+                toast.dismiss(uploading);
+                problems.slice(0, 3).forEach((problem) => toast.error(problem));
+                expand(folder, true);
+                props.onChange();
+            },
+        );
+    };
+
+    const tree: Tree = { ...props, expanded, expand, over, dragOver, drop };
 
     return (
         <div className="flex h-full flex-col text-sm">
             <div className="flex items-center gap-1 border-b px-3 py-1">
                 <span className="flex-1 truncate font-medium">
-                    {tree.project[1]}
+                    {props.project[1]}
                 </span>
-                <NewButtons
-                    project={tree.project}
-                    parent=""
-                    onDone={(path, directory) => {
-                        refresh();
+                <span className="flex" data-root-actions>
+                    <NewButtons
+                        project={props.project}
+                        parent=""
+                        onDone={(path, directory) => {
+                            props.onChange();
 
-                        if (!directory) {
-                            tree.onOpen(path);
-                        }
-                    }}
-                />
+                            if (!directory) {
+                                props.onOpen(path);
+                            }
+                        }}
+                    />
+                </span>
                 <Action
                     aria-label="Refresh files"
                     title="Refresh"
-                    onClick={refresh}
+                    onClick={props.onChange}
                 >
                     <RefreshCw />
                 </Action>
             </div>
-            <div className="min-h-0 flex-1 overflow-auto py-1">
-                <Branch key={version} {...tree} path="" depth={0} />
+            <div
+                className={cn(
+                    'min-h-0 flex-1 overflow-auto py-1',
+                    over === '' && 'bg-primary/10',
+                )}
+                onDragOver={(event) => dragOver(event, '')}
+                onDragLeave={(event) => {
+                    if (
+                        !event.currentTarget.contains(
+                            event.relatedTarget as Node | null,
+                        )
+                    ) {
+                        setOver(undefined);
+                    }
+                }}
+                onDrop={(event) => drop(event, '')}
+                onDragEnd={() => setOver(undefined)}
+            >
+                <Branch {...tree} path="" depth={0} />
             </div>
         </div>
     );

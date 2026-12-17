@@ -23,6 +23,8 @@ export function createRpc(secret: string, closeShells: CloseShells, containers =
         'system.stats': () => stats.current(),
         'projects.usage': ({ folders }) => stats.usage((folders as unknown[]).map(String)),
         'files.list': (params) => files(params).list(String(params.path ?? '')),
+        'files.all': (params) => files(params).all(),
+        'files.upload': (params) => files(params).upload(String(params.path), String(params.data)),
         'files.read': (params) => files(params).read(String(params.path)),
         'files.write': (params) =>
             files(params).write(String(params.path), String(params.content), params.version ? String(params.version) : null),

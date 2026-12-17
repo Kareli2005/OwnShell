@@ -22,6 +22,18 @@ class FileController extends Controller
         return $this->call('files.list', $environment, $project, ['path' => $data['path'] ?? '']);
     }
 
+    public function all(Environment $environment, string $project): JsonResponse
+    {
+        return $this->call('files.all', $environment, $project, []);
+    }
+
+    public function upload(Request $request, Environment $environment, string $project): JsonResponse
+    {
+        $data = $request->validate(['path' => self::PATH, 'data' => ['present', 'nullable', 'string', 'max:7000000']]);
+
+        return $this->call('files.upload', $environment, $project, [...$data, 'data' => $data['data'] ?? '']);
+    }
+
     public function show(Request $request, Environment $environment, string $project): JsonResponse
     {
         return $this->call('files.read', $environment, $project, $request->validate(['path' => self::PATH]));

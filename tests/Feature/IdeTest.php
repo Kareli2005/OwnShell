@@ -41,3 +41,11 @@ test('deleting a file needs the typed confirmation', function () {
 
     $this->deleteJson(route('ide.files.destroy', [1, 'demo']), ['path' => 'src/a.js', 'confirmation' => 'delete-a.js'])->assertOk();
 });
+
+test('a file can be uploaded', function () {
+    $this->actingAs(User::factory()->create())
+        ->postJson(route('ide.files.upload', [1, 'demo']), ['path' => 'a.png', 'data' => 'AAEC'])
+        ->assertOk();
+
+    Http::assertSent(fn ($request) => $request['method'] === 'files.upload' && $request['params']['data'] === 'AAEC');
+});

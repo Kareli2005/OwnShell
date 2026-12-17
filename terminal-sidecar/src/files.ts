@@ -4,6 +4,9 @@ import { basename, dirname, join } from 'node:path';
 import { listProjects } from './folders.ts';
 
 const SIZE_LIMIT = 2 * 1024 * 1024;
+const UPLOAD_LIMIT = 5 * 1024 * 1024;
+const FOUND_LIMIT = 5000;
+const SKIPPED = new Set(['.git', 'node_modules', 'vendor']);
 
 export type Entry = { name: string; directory: boolean };
 
@@ -34,6 +37,41 @@ export class ProjectFiles {
         })));
 
         return result.sort((a, b) => Number(b.directory) - Number(a.directory) || a.name.localeCompare(b.name, undefined, { numeric: true }));
+    }
+
+    /** Every file path of the project, without dependencies; links are not followed. */
+    async all(): Promise<string[]> {
+        const root = await this.root();
+        const folders = [''];
+        const found: string[] = [];
+
+        for (let next = 0; next < folders.length && found.length < FOUND_LIMIT; next++) {
+            const entries = await readdir(join(root, folders[next]), { withFileTypes: true }).catch(() => []);
+
+            for (const entry of entries) {
+                const path = folders[next] ? `${folders[next]}/${entry.name}` : entry.name;
+
+                if (entry.isFile()) {
+                    found.push(path);
+                } else if (entry.isDirectory() && !SKIPPED.has(entry.name)) {
+                    folders.push(path);
+                }
+            }
+        }
+
+        return found.slice(0, FOUND_LIMIT).sort();
+    }
+
+    /** Add a new file from its base64 data without replacing anything. */
+    async upload(path: string, data: string): Promise<void> {
+        const target = await this.entry(path);
+        const content = Buffer.from(data, 'base64');
+
+        if (content.length > UPLOAD_LIMIT) {
+            fail('Files over 5 MB can not be uploaded.');
+        }
+
+        await writeFile(target, content, { flag: 'wx' }).catch(() => fail('This file exists or can not be created.'));
     }
 
     async read(path: string): Promise<{ content: string; version: string }> {

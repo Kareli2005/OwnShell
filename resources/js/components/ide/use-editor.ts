@@ -152,14 +152,32 @@ export function useEditor(project: [number, string]) {
         }
     };
 
+    /** Put one tab where another is. */
+    const reorder = (path: string, before: string) =>
+        setTabs((all) => {
+            const moved = all.find((tab) => tab.path === path);
+            const to = all.findIndex((tab) => tab.path === before);
+
+            if (!moved || to < 0 || path === before) {
+                return all;
+            }
+
+            const rest = all.filter((tab) => tab !== moved);
+            rest.splice(to, 0, moved);
+
+            return rest;
+        });
+
+    const step = (by: number) => {
+        const at = tabs.findIndex(({ path }) => path === current.current);
+
+        if (tabs.length > 0) {
+            activate(tabs[(at + by + tabs.length) % tabs.length].path);
+        }
+    };
+
     const hasUnsaved = (path = '') =>
         tabs.some((tab) => tab.dirty && (!path || within(tab.path, path)));
-
-    const saveRef = useRef(save);
-
-    useEffect(() => {
-        saveRef.current = save;
-    });
 
     useEffect(() => {
         const instance = monaco.editor.create(container.current!, {
@@ -170,10 +188,6 @@ export function useEditor(project: [number, string]) {
         });
         const open = buffers.current;
 
-        instance.addCommand(
-            monaco.KeyMod.CtrlCmd | monaco.KeyCode.KeyS,
-            () => void saveRef.current(),
-        );
         editor.current = instance;
 
         return () => {
@@ -198,6 +212,8 @@ export function useEditor(project: [number, string]) {
         forget,
         save,
         reload,
+        reorder,
+        step,
         hasUnsaved,
     };
 }
