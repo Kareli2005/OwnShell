@@ -16,6 +16,8 @@ address=$(ip -4 -o addr show docker0 | awk '{print $4}' | cut -d/ -f1)
 [ -n "$secret" ] || { echo "Set TERMINAL_SIGNING_SECRET in .env first."; exit 1; }
 [ -d "$repo/terminal-sidecar/node_modules" ] || su "$SUDO_USER" -c "cd '$repo/terminal-sidecar' && npm ci"
 
+id -nG "$SUDO_USER" | grep -qw docker || echo "Note: $SUDO_USER is not in the docker group, so Docker environments will not work."
+
 install -d -m 700 /etc/ownshell
 (
   umask 077

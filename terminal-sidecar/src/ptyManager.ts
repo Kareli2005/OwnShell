@@ -6,15 +6,22 @@ export type Listener = {
     exit(code: number): void;
 };
 
+export type Target = { cwd: string; container?: string | null };
+
 type Session = {
     pty: IPty;
-    cwd: string;
     buffer: string;
     listeners: Set<Listener>;
     timer?: NodeJS.Timeout;
 };
 
 const BUFFER_LIMIT = 200_000;
+
+function execArguments(container: string, cwd: string): string[] {
+    const shell = 'command -v bash >/dev/null && exec bash -l; exec sh -l';
+
+    return ['exec', '-it', '-e', 'TERM=xterm-256color', '-w', cwd, container, 'sh', '-c', shell];
+}
 
 /** Keeps shells alive while browsers attach and detach. */
 export class PtyManager {
@@ -29,12 +36,8 @@ export class PtyManager {
     }
 
     /** Join an existing session or start one, replaying recent output. */
-    attach(key: string, cwd: string, cols: number, rows: number, listener: Listener): void {
-        const session = this.sessions.get(key) ?? this.create(key, cwd, cols, rows);
-
-        if (session.cwd !== cwd) {
-            throw new Error('Session belongs to another folder.');
-        }
+    attach(key: string, target: Target, cols: number, rows: number, listener: Listener): void {
+        const session = this.sessions.get(key) ?? this.create(key, target, cols, rows);
 
         clearTimeout(session.timer);
         session.listeners.add(listener);
@@ -66,20 +69,21 @@ export class PtyManager {
         this.sessions.forEach((session) => session.pty.kill('SIGHUP'));
     }
 
-    private create(key: string, cwd: string, cols: number, rows: number): Session {
-        if (!existsSync(cwd)) {
-            throw new Error(`Folder ${cwd} does not exist where the terminal runs.`);
+    private create(key: string, { cwd, container }: Target, cols: number, rows: number): Session {
+        if (!container && !existsSync(cwd)) {
+            throw new Error(`Folder ${cwd} does not exist on the server.`);
         }
 
         const { HOME, USER, PATH, LANG } = process.env;
-        const pty = spawn(this.shell, ['-l'], {
+        const [file, args] = container ? ['docker', execArguments(container, cwd)] : [this.shell, ['-l']];
+        const pty = spawn(file, args, {
             name: 'xterm-256color',
-            cwd,
+            cwd: container ? '/' : cwd,
             cols,
             rows,
             env: { HOME, USER, PATH, LANG, TERM: 'xterm-256color' },
         });
-        const session: Session = { pty, cwd, buffer: '', listeners: new Set() };
+        const session: Session = { pty, buffer: '', listeners: new Set() };
 
         pty.onData((data) => {
             session.buffer = (session.buffer + data).slice(-BUFFER_LIMIT);

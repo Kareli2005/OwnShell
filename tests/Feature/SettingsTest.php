@@ -6,7 +6,6 @@ use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     config([
-        'ownshell.default_projects_root' => sys_get_temp_dir().'/ownshell-settings',
         'ownshell.terminal.signing_secret' => str_repeat('s', 32),
     ]);
 
@@ -21,8 +20,7 @@ test('everything is on one page', function () {
     $this->actingAs($this->owner)->get(route('settings'))->assertInertia(fn (Assert $page) => $page
         ->component('settings')
         ->where('account.username', 'admin')
-        ->where('features.0.enabled', true)
-        ->has('folder.default'));
+        ->where('features.0.enabled', true));
 });
 
 test('the username and password can be changed and used to log in', function () {
@@ -76,7 +74,7 @@ test('a disabled terminal gives no token', function () {
 
     $this->put(route('settings.features', 'terminal'), ['enabled' => false])->assertSessionHasNoErrors();
 
-    $this->postJson(route('terminal.token'), ['project' => '.'])->assertForbidden();
+    $this->postJson(route('terminal.token'), ['environment' => 1, 'project' => 'demo'])->assertForbidden();
 });
 
 test('unknown features are refused', function () {

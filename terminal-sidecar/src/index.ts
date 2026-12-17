@@ -13,7 +13,7 @@ if (secret.length < 32 || !env.APP_URL) {
 }
 
 const manager = new PtyManager(env.TERMINAL_SHELL);
-const server = createServer({
+createServer({
     host: env.TERMINAL_SIDECAR_HOST ?? '127.0.0.1',
     port: Number(env.TERMINAL_SIDECAR_PORT ?? 3001),
     secret,
@@ -23,5 +23,5 @@ const server = createServer({
 
 process.on('SIGTERM', () => {
     manager.closeAll();
-    server.close(() => process.exit(0));
+    process.exit(0);
 });

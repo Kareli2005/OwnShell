@@ -1,0 +1,50 @@
+import { constants } from 'node:fs';
+import { access, mkdir, readdir, realpath, stat } from 'node:fs/promises';
+import { join } from 'node:path';
+
+export type Project = { name: string; isRepository: boolean; modifiedAt: number };
+
+/** Create a projects folder when needed and return its real path. */
+export async function prepareFolder(folder: string): Promise<string> {
+    if (!/^\/[^,"\0\n]+$/.test(folder)) {
+        throw new Error('Enter a full path, without commas or quotes.');
+    }
+
+    try {
+        await mkdir(folder, { recursive: true });
+        const real = await realpath(folder);
+        await access(real, constants.W_OK);
+
+        if (real !== '/') {
+            return real;
+        }
+    } catch {
+        throw new Error('This folder can not be created or written to.');
+    }
+
+    throw new Error('This folder can not be used.');
+}
+
+export async function listProjects(folder: string): Promise<Project[]> {
+    const entries = await readdir(folder, { withFileTypes: true }).catch(() => {
+        throw new Error(`Folder ${folder} can not be opened.`);
+    });
+    const names = entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.')).map(({ name }) => name);
+    const projects = await Promise.all(names.map(async (name) => ({
+        name,
+        isRepository: await stat(join(folder, name, '.git')).then(() => true, () => false),
+        modifiedAt: await stat(join(folder, name)).then(({ mtimeMs }) => Math.floor(mtimeMs / 1000), () => 0),
+    })));
+
+    return projects.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+}
+
+export async function createProject(folder: string, name: string): Promise<void> {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(name)) {
+        throw new Error('This is not a valid project name.');
+    }
+
+    await mkdir(join(folder, name)).catch(() => {
+        throw new Error('This folder exists or can not be created.');
+    });
+}

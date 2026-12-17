@@ -8,22 +8,28 @@ import { index, show } from '@/routes/projects';
 
 type Props = {
     name: string;
+    environment: { id: number; name: string };
     path: string;
     terminalEnabled: boolean;
 };
 
-export default function Project({ name, path, terminalEnabled }: Props) {
+export default function Project({
+    name,
+    environment,
+    path,
+    terminalEnabled,
+}: Props) {
     setLayoutProps({
         breadcrumbs: [
             { title: 'Projects', href: index() },
-            { title: name, href: show(name) },
+            { title: name, href: show([environment.id, name]) },
         ],
     });
 
     return (
         <BasePage
             title={`Projects / ${name}`}
-            description={path}
+            description={`${environment.name} · ${path}`}
             actions={
                 <Button variant="outline" size="sm" asChild>
                     <Link href={index()}>
@@ -34,11 +40,7 @@ export default function Project({ name, path, terminalEnabled }: Props) {
             }
         >
             {terminalEnabled ? (
-                <TerminalPanel
-                    key={path}
-                    project={name}
-                    sessionId={`${path}:main`}
-                />
+                <TerminalPanel environment={environment.id} project={name} />
             ) : (
                 <p className="text-sm text-muted-foreground">
                     The terminal is turned off.{' '}

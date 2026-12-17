@@ -12,14 +12,14 @@ const labels: Record<Status, string> = {
 };
 
 type Props = {
+    environment: number;
     project: string;
-    sessionId: string;
 };
 
-export default function TerminalPanel({ project, sessionId }: Props) {
+export default function TerminalPanel({ environment, project }: Props) {
     const { container, status, error, restart } = useTerminal(
+        environment,
         project,
-        sessionId,
     );
 
     return (

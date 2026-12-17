@@ -1,0 +1,58 @@
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import { homedir } from 'node:os';
+import { join } from 'node:path';
+import { Containers } from './containers.ts';
+import { createProject, listProjects, prepareFolder } from './folders.ts';
+import { validateToken } from './tokenValidator.ts';
+
+type Params = Record<string, unknown>;
+
+const BODY_LIMIT = 64 * 1024;
+
+/** Answers signed requests from Laravel about containers and folders. */
+export function createRpc(secret: string, containers = new Containers()) {
+    const methods: Record<string, (params: Params) => unknown> = {
+        'containers.list': () => containers.list(),
+        'containers.create': ({ name, image, folder }) => containers.create(String(name), String(image), String(folder)),
+        'containers.start': ({ names }) => containers.change((names as unknown[]).map(String), 'start'),
+        'containers.stop': ({ names }) => containers.change((names as unknown[]).map(String), 'stop'),
+        'containers.remove': ({ name }) => containers.remove(String(name)),
+        'folders.prepare': ({ folder, fallback }) =>
+            prepareFolder(folder ? String(folder) : join(homedir(), 'ownshell', String(fallback).replace(/[^a-z0-9-]/g, ''))),
+        'projects.list': ({ folder }) => listProjects(String(folder)),
+        'projects.create': ({ folder, name }) => createProject(String(folder), String(name)),
+    };
+
+    return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {
+        const reply = (status: number, body: object) => {
+            response.writeHead(status, { 'Content-Type': 'application/json' }).end(JSON.stringify(body));
+        };
+        const token = request.headers.authorization?.replace(/^Bearer /, '') ?? '';
+
+        if (request.method !== 'POST' || request.url !== '/rpc' || !validateToken(token, secret, 'rpc')) {
+            return reply(401, { message: 'Unauthorized.' });
+        }
+
+        try {
+            let body = '';
+
+            for await (const chunk of request) {
+                body += chunk;
+
+                if (body.length > BODY_LIMIT) {
+                    return reply(413, { message: 'Too large.' });
+                }
+            }
+
+            const { method, params } = JSON.parse(body) as { method: string; params?: Params };
+
+            if (!Object.hasOwn(methods, method)) {
+                return reply(404, { message: 'Unknown method.' });
+            }
+
+            reply(200, { result: (await methods[method](params ?? {})) ?? null });
+        } catch (error) {
+            reply(422, { message: (error as Error).message });
+        }
+    };
+}

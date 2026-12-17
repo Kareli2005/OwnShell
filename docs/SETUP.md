@@ -21,43 +21,37 @@ sudo docker compose restart nginx
 
 ## Settings
 
-The projects folder, features, account and appearance are all on the Settings page. If you are locked out, this returns to the default username and password:
+Features, account and appearance are all on the Settings page. If you are locked out, this returns to the default username and password:
 
 ```bash
 sudo docker compose exec -u dev app php artisan ownshell:reset-account
 ```
 
-## Projects folder
+## Server service
 
-Settings offers the default `/projects`, which is `src/projects` in OwnShell on the server, or a custom path. A custom path is a path inside the containers, so mount it in `compose.yaml` for both `app` and `terminal`. The default is `src/projects` inside OwnShell. After updating, run:
+A small service runs on the server as your own user. It opens the terminals, manages the Docker environments and reads the project folders. It needs Node 22.18 or newer, and your user must be in the `docker` group. Install it once:
+
+```bash
+sudo sh scripts/install-server-terminal.sh
+```
+
+After updating OwnShell, run:
 
 ```bash
 sudo docker compose exec -u dev app php artisan migrate --force
+sudo systemctl restart ownshell-terminal
 ```
 
-## Terminal sidecar
+No terminal opens while the password is still the default.
 
-Docker runs it as the `terminal` service, reached through Nginx at `/terminal/ws`. Open a project to use its terminal.
+## Environments
 
-```bash
-sudo docker compose up -d --build
-sudo docker compose restart nginx
-```
+A new install has one environment: this server. Docker environments are added on the Environments page. Each one has its own projects folder on the server, shown as `/projects` inside its container. Changing that folder replaces the container, so anything installed inside it is lost; project files are kept.
 
-To run its tests:
+## Tests
 
 ```bash
 cd terminal-sidecar
 npm install
 npm test
 ```
-
-## Server terminal
-
-By default shells run in a container. To open them on the server itself, as your own user, install the service once (Node 22.18 or newer is needed on the server):
-
-```bash
-sudo sh scripts/install-server-terminal.sh
-```
-
-Then choose Server in Settings, under Terminal. No terminal opens while the password is still the default.

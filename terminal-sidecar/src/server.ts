@@ -1,5 +1,7 @@
+import { createServer as createHttpServer, type Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { PtyManager, type Listener } from './ptyManager.ts';
+import { createRpc } from './rpc.ts';
 import { validateToken, type TokenClaims } from './tokenValidator.ts';
 
 type Options = {
@@ -10,19 +12,21 @@ type Options = {
     manager: PtyManager;
 };
 
-/** WebSocket server that only accepts signed tokens from the app's own origin. */
-export function createServer({ host, port, secret, origin, manager }: Options): WebSocketServer {
-    const server = new WebSocketServer({
-        host,
-        port,
+/** Serves shells to the app's own origin and answers signed requests from Laravel. */
+export function createServer({ host, port, secret, origin, manager }: Options): Server {
+    const server = createHttpServer(createRpc(secret));
+    const sockets = new WebSocketServer({
+        server,
         maxPayload: 64 * 1024,
         verifyClient: ({ req }: { req: { url?: string; headers: { origin?: string } } }) =>
             req.headers.origin === origin && claimsFrom(req.url, secret) !== null,
     });
 
-    server.on('connection', (socket, request) => {
+    sockets.on('connection', (socket, request) => {
         handle(socket, claimsFrom(request.url, secret)!, manager);
     });
+
+    server.listen(port, host);
 
     return server;
 }
@@ -30,7 +34,7 @@ export function createServer({ host, port, secret, origin, manager }: Options): 
 function claimsFrom(url: string | undefined, secret: string): TokenClaims | null {
     const token = new URL(url ?? '/', 'http://localhost').searchParams.get('token');
 
-    return token ? validateToken(token, secret) : null;
+    return token ? validateToken(token, secret, 'terminal') : null;
 }
 
 function handle(socket: WebSocket, claims: TokenClaims, manager: PtyManager): void {
@@ -45,7 +49,7 @@ function handle(socket: WebSocket, claims: TokenClaims, manager: PtyManager): vo
         try {
             const { event, payload } = JSON.parse(raw.toString());
             sessionId = String(payload.sessionId);
-            const key = `${claims.sub}:${sessionId}`;
+            const key = JSON.stringify([claims.sub, claims.container ?? null, claims.cwd, sessionId]);
 
             if (event === 'terminal:attach' && !attached.has(key)) {
                 const listener: Listener = {
@@ -56,7 +60,7 @@ function handle(socket: WebSocket, claims: TokenClaims, manager: PtyManager): vo
                     },
                 };
 
-                manager.attach(key, claims.cwd, size(payload.cols, 80), size(payload.rows, 24), listener);
+                manager.attach(key, claims, size(payload.cols, 80), size(payload.rows, 24), listener);
                 attached.set(key, listener);
                 send('terminal:state', { sessionId, status: 'alive' });
             } else if (event === 'terminal:input' && attached.has(key)) {

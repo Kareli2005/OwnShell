@@ -1,0 +1,120 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\AgentException;
+use App\Models\Environment;
+use Illuminate\Support\Collection;
+use Illuminate\Support\Str;
+
+class Environments
+{
+    public function __construct(private ServerAgent $agent) {}
+
+    /** @return Collection<int, array<string, mixed>> */
+    public function all(): Collection
+    {
+        $environments = Environment::query()->orderBy('id')->get();
+        $error = null;
+        $containers = [];
+
+        try {
+            $containers = $this->agent->call('containers.list') ?? [];
+            $reachable = true;
+        } catch (AgentException $exception) {
+            $error = $exception->getMessage();
+            $reachable = str_contains($error, 'docker') || str_contains($error, 'Docker');
+        }
+
+        return $environments->map(function (Environment $environment) use ($containers, $error, $reachable) {
+            $status = match (true) {
+                ! $environment->isDocker() && $reachable => ['state' => 'running', 'detail' => ''],
+                $error !== null => ['state' => 'unreachable', 'detail' => $error],
+                default => $containers[$environment->container] ?? ['state' => 'missing', 'detail' => 'The container does not exist. Start it to create it again.'],
+            };
+
+            return [...$environment->only('id', 'name', 'type', 'image', 'folder'), ...$status];
+        });
+    }
+
+    public function state(Environment $environment): string
+    {
+        return $this->all()->firstWhere('id', $environment->id)['state'];
+    }
+
+    public function create(string $name, string $image, ?string $folder): Environment
+    {
+        $environment = new Environment([
+            'name' => $name,
+            'type' => 'docker',
+            'image' => $image,
+            'container' => 'ownshell-env-'.Str::lower(Str::random(10)),
+        ]);
+
+        $environment->folder = $this->agent->call('folders.prepare', [
+            'folder' => $folder,
+            'fallback' => Str::slug($name) ?: Str::after($environment->container, 'ownshell-env-'),
+        ]);
+
+        $this->createContainer($environment);
+        $environment->save();
+
+        return $environment;
+    }
+
+    /** Rename an environment or move it to another folder, which replaces its container. */
+    public function update(Environment $environment, string $name, string $folder): void
+    {
+        $environment->fill(['name' => $name, 'folder' => $this->agent->call('folders.prepare', ['folder' => $folder])]);
+
+        if ($environment->isDocker() && $environment->isDirty('folder')) {
+            $this->replaceContainer($environment);
+        }
+
+        $environment->save();
+    }
+
+    /** @param  Collection<int, Environment>  $environments */
+    public function start(Collection $environments): void
+    {
+        $containers = $this->agent->call('containers.list') ?? [];
+
+        [$broken, $existing] = $environments->partition(
+            fn (Environment $environment) => in_array($containers[$environment->container]['state'] ?? 'missing', ['missing', 'failed'], true),
+        );
+
+        $broken->each(fn (Environment $environment) => $this->replaceContainer($environment));
+
+        if ($existing->isNotEmpty()) {
+            $this->agent->call('containers.start', ['names' => $existing->pluck('container')->all()]);
+        }
+    }
+
+    /** @param  Collection<int, Environment>  $environments */
+    public function stop(Collection $environments): void
+    {
+        $this->agent->call('containers.stop', ['names' => $environments->pluck('container')->all()]);
+    }
+
+    /** Delete the container and keep the project files. */
+    public function delete(Environment $environment): void
+    {
+        $this->agent->call('containers.remove', ['name' => $environment->container]);
+        $environment->delete();
+    }
+
+    private function replaceContainer(Environment $environment): void
+    {
+        $this->agent->call('containers.remove', ['name' => $environment->container]);
+        $this->createContainer($environment);
+    }
+
+    private function createContainer(Environment $environment): void
+    {
+        $this->agent->call('containers.create', [
+            'name' => $environment->container,
+            'image' => $environment->image,
+            'folder' => $environment->folder,
+        ]);
+    }
+}

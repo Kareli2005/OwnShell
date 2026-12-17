@@ -6,14 +6,22 @@ use RuntimeException;
 
 class TerminalTokenService
 {
-    /** Create a short lived HMAC signed token for the terminal sidecar. */
-    public function issue(int $userId, string $cwd, int $ttl = 60): string
+    /** Create a token that opens a shell in one folder, optionally inside a container. */
+    public function terminal(int $userId, string $cwd, ?string $container): string
     {
-        $payload = $this->encode((string) json_encode([
-            'sub' => $userId,
-            'cwd' => $cwd,
-            'exp' => now()->getTimestamp() + $ttl,
-        ], JSON_THROW_ON_ERROR));
+        return $this->sign(['aud' => 'terminal', 'sub' => $userId, 'cwd' => $cwd, 'container' => $container]);
+    }
+
+    /** Create a token for a request to the service on the server. */
+    public function request(): string
+    {
+        return $this->sign(['aud' => 'rpc']);
+    }
+
+    /** @param  array<string, mixed>  $claims */
+    private function sign(array $claims): string
+    {
+        $payload = $this->encode(json_encode([...$claims, 'exp' => now()->getTimestamp() + 60], JSON_THROW_ON_ERROR));
 
         return $payload.'.'.$this->encode(hash_hmac('sha256', $payload, $this->secret(), true));
     }

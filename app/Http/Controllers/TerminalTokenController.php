@@ -2,11 +2,12 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\PathNotAllowed;
+use App\Exceptions\AgentException;
+use App\Models\Environment;
 use App\Models\User;
+use App\Services\Environments;
 use App\Services\Features;
-use App\Services\PathGuard;
-use App\Services\TerminalTarget;
+use App\Services\Projects;
 use App\Services\TerminalTokenService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -14,22 +15,26 @@ use Illuminate\Support\Facades\Hash;
 
 class TerminalTokenController extends Controller
 {
-    public function store(Request $request, PathGuard $guard, TerminalTokenService $tokens, Features $features, TerminalTarget $target): JsonResponse
+    public function store(Request $request, Projects $projects, Environments $environments, TerminalTokenService $tokens, Features $features): JsonResponse
     {
         abort_unless($features->enabled('terminal'), 403, 'The terminal is disabled in the settings.');
         abort_if(Hash::check(User::DEFAULT_PASSWORD, $request->user()->password), 403, 'Change the default password before using the terminal.');
 
-        $project = $request->validate(['project' => ['required', 'string', 'max:255']])['project'];
+        $data = $request->validate([
+            'environment' => ['required', 'integer'],
+            'project' => ['required', 'string', 'max:255'],
+        ]);
+        $environment = Environment::query()->findOrFail($data['environment']);
 
         try {
-            $cwd = $guard->resolve($project);
-        } catch (PathNotAllowed $exception) {
-            return response()->json(['message' => $exception->getMessage()], 422);
+            abort_unless($projects->exists($environment, $data['project']), 422, 'This project does not exist.');
+            abort_unless($environments->state($environment) === 'running', 409, 'This environment is not running. Start it on the Environments page.');
+        } catch (AgentException $exception) {
+            abort(503, $exception->getMessage());
         }
 
         return response()->json([
-            'token' => $tokens->issue((int) $request->user()->id, $target->directory($cwd)),
-            'path' => $target->socketPath(),
+            'token' => $tokens->terminal((int) $request->user()->id, $environment->path($data['project']), $environment->container),
         ]);
     }
 }

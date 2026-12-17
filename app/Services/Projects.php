@@ -1,0 +1,46 @@
+<?php
+
+namespace App\Services;
+
+use App\Exceptions\AgentException;
+use App\Models\Environment;
+use Illuminate\Support\Arr;
+
+class Projects
+{
+    public const NAME_PATTERN = '/^[A-Za-z0-9][A-Za-z0-9._-]*$/';
+
+    public function __construct(private ServerAgent $agent) {}
+
+    /** @return list<array<string, mixed>> */
+    public function grouped(): array
+    {
+        return Environment::query()->orderBy('id')->get()->map(function (Environment $environment) {
+            $group = [...$environment->only('id', 'name', 'folder'), 'projects' => [], 'error' => null];
+
+            try {
+                $group['projects'] = $this->in($environment);
+            } catch (AgentException $exception) {
+                $group['error'] = $exception->getMessage();
+            }
+
+            return $group;
+        })->all();
+    }
+
+    public function exists(Environment $environment, string $name): bool
+    {
+        return in_array($name, Arr::pluck($this->in($environment), 'name'), true);
+    }
+
+    public function create(Environment $environment, string $name): void
+    {
+        $this->agent->call('projects.create', ['folder' => $environment->folder, 'name' => $name]);
+    }
+
+    /** @return list<array{name: string, isRepository: bool, modifiedAt: int}> */
+    private function in(Environment $environment): array
+    {
+        return $this->agent->call('projects.list', ['folder' => $environment->folder]);
+    }
+}

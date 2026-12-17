@@ -15,7 +15,7 @@ test('a shell survives a reconnect', { timeout: 15_000 }, async () => {
     await once(server, 'listening');
     const { port } = server.address() as { port: number };
 
-    const payload = Buffer.from(JSON.stringify({ sub: 1, cwd: '/tmp', exp: Date.now() / 1000 + 60 })).toString('base64url');
+    const payload = Buffer.from(JSON.stringify({ aud: 'terminal', sub: 1, cwd: '/tmp', exp: Date.now() / 1000 + 60 })).toString('base64url');
     const token = `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
 
     const connect = async () => {

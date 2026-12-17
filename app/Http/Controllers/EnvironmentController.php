@@ -1,0 +1,86 @@
+<?php
+
+namespace App\Http\Controllers;
+
+use App\Exceptions\AgentException;
+use App\Models\Environment;
+use App\Services\Environments;
+use Closure;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
+use Illuminate\Validation\ValidationException;
+use Inertia\Inertia;
+use Inertia\Response;
+
+class EnvironmentController extends Controller
+{
+    private const FOLDER = ['string', 'max:4096', 'starts_with:/'];
+
+    public function __construct(private Environments $environments) {}
+
+    public function index(): Response
+    {
+        return Inertia::render('environments', ['environments' => fn () => $this->environments->all()]);
+    }
+
+    public function store(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:50', Rule::unique(Environment::class)],
+            'image' => ['required', 'string', 'max:255', 'regex:/^[a-z0-9][A-Za-z0-9._\/:@-]*$/'],
+            'folder' => ['nullable', ...self::FOLDER],
+        ]);
+
+        return $this->attempt('folder', 'Creating the environment.', fn () => $this->environments->create($data['name'], $data['image'], $data['folder'] ?? null));
+    }
+
+    public function update(Request $request, Environment $environment): RedirectResponse
+    {
+        $data = $request->validate([
+            'name' => ['required', 'string', 'max:50', Rule::unique(Environment::class)->ignore($environment)],
+            'folder' => ['required', ...self::FOLDER],
+        ]);
+
+        return $this->attempt('folder', 'Environment saved.', fn () => $this->environments->update($environment, $data['name'], $data['folder']));
+    }
+
+    public function bulk(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'action' => ['required', 'in:start,stop'],
+            'ids' => ['required', 'array', 'max:100'],
+            'ids.*' => ['integer'],
+        ]);
+
+        $environments = Environment::query()->where('type', 'docker')->findMany($data['ids']);
+
+        if ($environments->isEmpty()) {
+            throw ValidationException::withMessages(['action' => 'Choose at least one Docker environment.']);
+        }
+
+        return $data['action'] === 'start'
+            ? $this->attempt('action', 'Environments started.', fn () => $this->environments->start($environments))
+            : $this->attempt('action', 'Environments stopped.', fn () => $this->environments->stop($environments));
+    }
+
+    public function destroy(Environment $environment): RedirectResponse
+    {
+        abort_unless($environment->isDocker(), 403, 'The server environment can not be deleted.');
+
+        return $this->attempt('action', 'Environment deleted. Its project files were kept.', fn () => $this->environments->delete($environment));
+    }
+
+    private function attempt(string $field, string $message, Closure $action): RedirectResponse
+    {
+        try {
+            $action();
+        } catch (AgentException $exception) {
+            throw ValidationException::withMessages([$field => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => $message]);
+
+        return back();
+    }
+}

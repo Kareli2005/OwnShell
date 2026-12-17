@@ -1,5 +1,5 @@
 import { Link } from '@inertiajs/react';
-import { LayoutGrid, Settings, SquareCode } from 'lucide-react';
+import { LayoutGrid, Server, Settings, SquareCode } from 'lucide-react';
 import AppLogo from '@/components/app-logo';
 import { NavMain } from '@/components/nav-main';
 import { NavUser } from '@/components/nav-user';
@@ -13,6 +13,7 @@ import {
     SidebarMenuItem,
 } from '@/components/ui/sidebar';
 import { dashboard, settings } from '@/routes';
+import { index as environments } from '@/routes/environments';
 import { index as projects } from '@/routes/projects';
 import type { NavItem } from '@/types';
 
@@ -26,6 +27,11 @@ const mainNavItems: NavItem[] = [
         title: 'Projects',
         href: projects(),
         icon: SquareCode,
+    },
+    {
+        title: 'Environments',
+        href: environments(),
+        icon: Server,
     },
     {
         title: 'Settings',

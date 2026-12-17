@@ -1,0 +1,65 @@
+import assert from 'node:assert/strict';
+import { createHmac } from 'node:crypto';
+import { once } from 'node:events';
+import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { PtyManager } from '../src/ptyManager.ts';
+import { createServer } from '../src/server.ts';
+
+const secret = 's'.repeat(32);
+const server = createServer({ host: '127.0.0.1', port: 0, secret, origin: 'https://a.test', manager: new PtyManager() });
+let base: string;
+
+before(async () => {
+    base = await realpath(await mkdtemp(join(tmpdir(), 'ownshell-')));
+
+    if (!server.listening) {
+        await once(server, 'listening');
+    }
+});
+
+after(async () => {
+    server.close();
+    await rm(base, { recursive: true });
+});
+
+async function call(method: string, params: object = {}, aud = 'rpc') {
+    const payload = Buffer.from(JSON.stringify({ aud, exp: Date.now() / 1000 + 60 })).toString('base64url');
+    const token = `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
+    const { port } = server.address() as { port: number };
+    const response = await fetch(`http://127.0.0.1:${port}/rpc`, {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}`, Connection: 'close' },
+        body: JSON.stringify({ method, params }),
+    });
+
+    return { status: response.status, body: (await response.json()) as { result?: any; message?: string } };
+}
+
+test('terminal tokens can not call methods', async () => {
+    assert.equal((await call('projects.list', { folder: base }, 'terminal')).status, 401);
+});
+
+test('projects are created and listed', async () => {
+    const folder = (await call('folders.prepare', { folder: `${base}/work` })).body.result;
+    assert.equal(folder, `${base}/work`);
+    assert.equal((await call('projects.create', { folder, name: 'demo' })).status, 200);
+    assert.equal((await call('projects.create', { folder, name: 'demo' })).status, 422);
+    assert.equal((await call('projects.create', { folder, name: '../out' })).status, 422);
+    assert.deepEqual((await call('projects.list', { folder })).body.result.map(({ name }: { name: string }) => name), ['demo']);
+});
+
+test('unusable folders are refused', async () => {
+    for (const folder of ['relative', '/', '/a,b', '/proc/nope']) {
+        assert.equal((await call('folders.prepare', { folder })).status, 422, folder);
+    }
+});
+
+test('containers that OwnShell did not create are refused', async () => {
+    assert.equal((await call('containers.stop', { names: ['ownshell-nginx-1'] })).status, 422);
+    assert.equal((await call('containers.remove', { name: '-f' })).status, 422);
+    assert.equal((await call('containers.create', { name: 'ownshell-env-a', image: '--privileged', folder: base })).status, 422);
+    assert.equal((await call('constructor')).status, 404);
+});

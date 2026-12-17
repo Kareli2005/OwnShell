@@ -3,8 +3,6 @@
 namespace App\Http\Controllers;
 
 use App\Services\Features;
-use App\Services\ProjectsFolder;
-use App\Services\TerminalTarget;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -15,17 +13,11 @@ use Inertia\Response;
 
 class SettingsController extends Controller
 {
-    public function show(Request $request, ProjectsFolder $folder, Features $features, TerminalTarget $terminal): Response
+    public function show(Request $request, Features $features): Response
     {
         return Inertia::render('settings', [
             'account' => ['name' => $request->user()->name, 'username' => $request->user()->username],
-            'folder' => ['selected' => $folder->selected(), 'default' => $folder->default()],
             'features' => $features->all(),
-            'terminal' => [
-                'mode' => $terminal->mode(),
-                'serverRoot' => $terminal->serverRoot(),
-                'serverReachable' => $terminal->serverReachable(),
-            ],
         ]);
     }
 
@@ -63,18 +55,6 @@ class SettingsController extends Controller
         $features->set($feature, $request->validate(['enabled' => ['required', 'boolean']])['enabled']);
 
         return $this->saved('Saved.');
-    }
-
-    public function updateTerminal(Request $request, TerminalTarget $terminal): RedirectResponse
-    {
-        $data = $request->validate([
-            'mode' => ['required', 'in:container,server'],
-            'server_root' => ['required_if:mode,server', 'nullable', 'string', 'max:4096', 'starts_with:/', 'not_regex:/\\.\\./'],
-        ]);
-
-        $terminal->save($data['mode'], $data['server_root'] ?? null);
-
-        return $this->saved('Terminal settings saved.');
     }
 
     private function saved(string $message): RedirectResponse

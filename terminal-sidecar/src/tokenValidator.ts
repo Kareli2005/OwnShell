@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 
-export type TokenClaims = { sub: number; cwd: string; exp: number };
+export type TokenClaims = { aud: 'terminal' | 'rpc'; sub: number; cwd: string; container?: string | null; exp: number };
 
-/** Return the claims of a valid, unexpired token signed by Laravel. */
-export function validateToken(token: string, secret: string): TokenClaims | null {
+/** Return the claims of a valid, unexpired token that Laravel signed for this use. */
+export function validateToken(token: string, secret: string, aud: TokenClaims['aud']): TokenClaims | null {
     const [payload, signature, extra] = token.split('.');
 
     if (!payload || !signature || extra !== undefined || secret.length < 32) {
@@ -19,5 +19,5 @@ export function validateToken(token: string, secret: string): TokenClaims | null
 
     const claims = JSON.parse(Buffer.from(payload, 'base64url').toString()) as TokenClaims;
 
-    return claims.exp > Date.now() / 1000 ? claims : null;
+    return claims.aud === aud && claims.exp > Date.now() / 1000 ? claims : null;
 }

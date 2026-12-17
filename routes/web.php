@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Controllers\EnvironmentController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\TerminalTokenController;
 use Illuminate\Support\Facades\Route;
@@ -8,9 +9,14 @@ Route::redirect('/', '/dashboard')->name('home');
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::inertia('dashboard', 'dashboard')->name('dashboard');
+    Route::get('environments', [EnvironmentController::class, 'index'])->name('environments.index');
+    Route::post('environments', [EnvironmentController::class, 'store'])->name('environments.store');
+    Route::post('environments/bulk', [EnvironmentController::class, 'bulk'])->name('environments.bulk');
+    Route::put('environments/{environment}', [EnvironmentController::class, 'update'])->name('environments.update');
+    Route::delete('environments/{environment}', [EnvironmentController::class, 'destroy'])->name('environments.destroy');
     Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
     Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
-    Route::get('projects/{project}', [ProjectController::class, 'show'])->name('projects.show');
+    Route::get('projects/{environment}/{project}', [ProjectController::class, 'show'])->name('projects.show');
     Route::post('api/terminal/token', [TerminalTokenController::class, 'store'])
         ->middleware('throttle:30,1')
         ->name('terminal.token');
