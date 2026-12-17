@@ -161,7 +161,7 @@ export default function FolderPicker({
 
     return (
         <div className="min-w-0 space-y-2">
-            <div className="flex">
+            <div className="flex gap-2">
                 <Input
                     id={id}
                     name={name}
@@ -169,7 +169,6 @@ export default function FolderPicker({
                     onChange={(event) => setValue(event.target.value)}
                     placeholder={placeholder}
                     required={required}
-                    className="rounded-r-none"
                 />
                 <Button
                     type="button"
@@ -178,7 +177,7 @@ export default function FolderPicker({
                     aria-label="Browse folders"
                     aria-expanded={open}
                     onClick={toggle}
-                    className="shrink-0 rounded-l-none border-l-0"
+                    className="shrink-0"
                 >
                     <FolderSearch />
                 </Button>
