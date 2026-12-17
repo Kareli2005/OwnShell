@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, realpath, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { PtyManager } from '../src/ptyManager.ts';
@@ -62,4 +62,13 @@ test('containers that OwnShell did not create are refused', async () => {
     assert.equal((await call('containers.remove', { name: '-f' })).status, 422);
     assert.equal((await call('containers.create', { name: 'ownshell-env-a', image: '--privileged', folder: base })).status, 422);
     assert.equal((await call('constructor')).status, 404);
+});
+
+test('folders can be browsed', async () => {
+    await call('folders.prepare', { folder: `${base}/tree/inner` });
+    await call('folders.prepare', { folder: `${base}/tree/.hidden` });
+
+    assert.deepEqual((await call('folders.list', { path: `${base}/tree` })).body.result, { path: `${base}/tree`, folders: ['inner'] });
+    assert.equal((await call('folders.list')).body.result.path, await realpath(homedir()));
+    assert.equal((await call('folders.list', { path: `${base}/missing` })).status, 422);
 });

@@ -2,7 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Containers } from './containers.ts';
-import { createProject, listProjects, prepareFolder } from './folders.ts';
+import { createProject, listFolders, listProjects, prepareFolder } from './folders.ts';
 import { validateToken } from './tokenValidator.ts';
 
 type Params = Record<string, unknown>;
@@ -19,6 +19,7 @@ export function createRpc(secret: string, containers = new Containers()) {
         'containers.remove': ({ name }) => containers.remove(String(name)),
         'folders.prepare': ({ folder, fallback }) =>
             prepareFolder(folder ? String(folder) : join(homedir(), 'ownshell', String(fallback).replace(/[^a-z0-9-]/g, ''))),
+        'folders.list': ({ path }) => listFolders(path ? String(path) : homedir()),
         'projects.list': ({ folder }) => listProjects(String(folder)),
         'projects.create': ({ folder, name }) => createProject(String(folder), String(name)),
     };

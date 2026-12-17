@@ -102,3 +102,13 @@ test('the server environment can not be deleted', function () {
 
     expect(Environment::count())->toBe(1);
 });
+
+test('server folders can be browsed', function () {
+    fakeAgent(['folders.list' => ['path' => '/srv', 'folders' => ['work']]]);
+
+    $this->getJson(route('folders.index', ['path' => '/srv']))->assertOk()->assertJsonPath('folders.0', 'work');
+    $this->getJson(route('folders.index', ['path' => 'srv']))->assertUnprocessable();
+
+    auth()->logout();
+    $this->getJson(route('folders.index'))->assertUnauthorized();
+});

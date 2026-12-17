@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import type { Environment } from '@/components/environments/types';
 import Field from '@/components/field';
+import FolderPicker from '@/components/folder-picker';
 import { Button } from '@/components/ui/button';
 import {
     Dialog,
@@ -38,7 +39,7 @@ export default function EnvironmentDialog({ environment, children }: Props) {
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger asChild>{children}</DialogTrigger>
-            <DialogContent>
+            <DialogContent className="max-h-[90vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>
                         {environment
@@ -95,7 +96,7 @@ export default function EnvironmentDialog({ environment, children }: Props) {
                                 label="Projects folder on the server"
                                 error={errors.folder}
                             >
-                                <Input
+                                <FolderPicker
                                     id="folder"
                                     name="folder"
                                     defaultValue={environment?.folder}

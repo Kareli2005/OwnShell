@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\EnvironmentController;
+use App\Http\Controllers\FolderController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProjectController;
 use App\Http\Controllers\RegistrationController;
@@ -26,6 +27,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::post('environments/bulk', [EnvironmentController::class, 'bulk'])->name('environments.bulk');
     Route::put('environments/{environment}', [EnvironmentController::class, 'update'])->name('environments.update');
     Route::delete('environments/{environment}', [EnvironmentController::class, 'destroy'])->name('environments.destroy');
+    Route::get('api/folders', [FolderController::class, 'index'])->name('folders.index');
     Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
     Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');
     Route::get('projects/{environment}/{project}', [ProjectController::class, 'show'])->name('projects.show');

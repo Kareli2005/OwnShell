@@ -25,6 +25,19 @@ export async function prepareFolder(folder: string): Promise<string> {
     throw new Error('This folder can not be used.');
 }
 
+/** List the visible folders inside a folder. */
+export async function listFolders(folder: string): Promise<{ path: string; folders: string[] }> {
+    try {
+        const path = await realpath(folder);
+        const entries = await readdir(path, { withFileTypes: true });
+        const folders = entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.')).map(({ name }) => name);
+
+        return { path, folders: folders.sort((a, b) => a.localeCompare(b, undefined, { numeric: true })) };
+    } catch {
+        throw new Error('This folder can not be opened.');
+    }
+}
+
 export async function listProjects(folder: string): Promise<Project[]> {
     const entries = await readdir(folder, { withFileTypes: true }).catch(() => {
         throw new Error(`Folder ${folder} can not be opened.`);
