@@ -2,11 +2,6 @@
 
 return [
 
-    'owner' => [
-        'username' => env('AUTH_USERNAME'),
-        'password_hash' => env('AUTH_PASSWORD_HASH'),
-    ],
-
     'default_projects_root' => base_path('src/projects'),
 
     'browse_root' => env('PROJECTS_ROOT'),

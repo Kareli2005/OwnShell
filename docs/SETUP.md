@@ -2,15 +2,13 @@
 
 ## Owner account
 
-```bash
-sudo docker compose exec -u dev app php artisan ownshell:hash-password
-```
+The first migration creates the account `admin` with the password `12345678`. Change it on the Settings page as soon as you log in, especially on a public server.
 
-Put the printed line and these values in `.env`:
+## Environment
+
+Put these values in `.env`:
 
 ```bash
-AUTH_USERNAME=admin
-AUTH_PASSWORD_HASH='...'
 PROJECTS_ROOT=/var/www/dev   # optional: another folder you can pick in the app
 TERMINAL_SIGNING_SECRET=   # openssl rand -hex 32
 ```
@@ -24,7 +22,7 @@ sudo docker compose restart nginx
 
 ## Settings
 
-The projects folder, features, account and appearance are all on the Settings page. A username or password saved there replaces the one in `.env`. If you are locked out, this returns to `.env`:
+The projects folder, features, account and appearance are all on the Settings page. If you are locked out, this returns to the default username and password:
 
 ```bash
 sudo docker compose exec -u dev app php artisan ownshell:reset-account

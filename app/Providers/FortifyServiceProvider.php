@@ -2,8 +2,6 @@
 
 namespace App\Providers;
 
-use App\Models\User;
-use App\Services\OwnerAccount;
 use App\Services\OwnerAuthenticator;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
@@ -42,8 +40,6 @@ class FortifyServiceProvider extends ServiceProvider
             (string) $request->input('username'),
             (string) $request->input('password'),
         ));
-
-        Fortify::confirmPasswordsUsing(fn (User $user, ?string $password = null) => app(OwnerAccount::class)->verify((string) $password));
     }
 
     /**

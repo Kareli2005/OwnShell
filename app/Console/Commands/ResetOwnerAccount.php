@@ -2,20 +2,28 @@
 
 namespace App\Console\Commands;
 
-use App\Services\OwnerAccount;
+use App\Models\User;
 use Illuminate\Console\Command;
 
 class ResetOwnerAccount extends Command
 {
     protected $signature = 'ownshell:reset-account';
 
-    protected $description = 'Return the owner username and password to the values in .env';
+    protected $description = 'Set the owner account back to the default username and password';
 
-    public function handle(OwnerAccount $account): int
+    public function handle(): int
     {
-        $account->reset();
+        $user = User::query()->orderBy('id')->first();
 
-        $this->info('The owner account now uses AUTH_USERNAME and AUTH_PASSWORD_HASH.');
+        if (! $user) {
+            $this->error('There is no account. Run php artisan migrate:fresh.');
+
+            return self::FAILURE;
+        }
+
+        $user->forceFill(['username' => User::DEFAULT_USERNAME, 'password' => User::DEFAULT_PASSWORD])->save();
+
+        $this->info('Log in with '.User::DEFAULT_USERNAME.' / '.User::DEFAULT_PASSWORD.' and change the password.');
 
         return self::SUCCESS;
     }

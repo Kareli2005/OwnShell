@@ -4,13 +4,6 @@ use App\Models\User;
 use Illuminate\Support\Facades\RateLimiter;
 use Laravel\Fortify\Features;
 
-beforeEach(function () {
-    config([
-        'ownshell.owner.username' => 'admin',
-        'ownshell.owner.password_hash' => password_hash('password', PASSWORD_ARGON2ID),
-    ]);
-});
-
 test('login screen can be rendered', function () {
     $response = $this->get(route('login'));
 
@@ -20,7 +13,7 @@ test('login screen can be rendered', function () {
 test('users can authenticate using the login screen', function () {
     $response = $this->post(route('login.store'), [
         'username' => 'admin',
-        'password' => 'password',
+        'password' => '12345678',
     ]);
 
     $this->assertAuthenticated();
@@ -35,7 +28,7 @@ test('users with two factor enabled are redirected to two factor challenge', fun
         'confirmPassword' => true,
     ]);
 
-    $user = User::factory()->withTwoFactor()->create(['username' => 'admin']);
+    $user = tap(User::firstWhere('username', 'admin'))->forceFill(User::factory()->withTwoFactor()->raw(['username' => 'admin']));
 
     $response = $this->post(route('login'), [
         'username' => 'admin',
@@ -77,7 +70,7 @@ test('users are rate limited', function () {
     $response->assertTooManyRequests();
 });
 
-test('other accounts in the database can not log in', function () {
+test('an email address can not be used to log in', function () {
     $user = User::factory()->create();
 
     $this->post(route('login.store'), [

@@ -26,7 +26,9 @@ export default function Projects({ projects, folder, error }: Props) {
                 <div className="flex flex-wrap items-center gap-3">
                     <p className="font-mono text-sm break-all">{folder}</p>
                     <Button variant="outline" size="sm" asChild>
-                        <Link href={`${settings().url}#projects`}>Change folder</Link>
+                        <Link href={`${settings().url}#projects`}>
+                            Change folder
+                        </Link>
                     </Button>
                 </div>
 

@@ -1,18 +1,16 @@
 <?php
 
 use App\Models\User;
-use App\Services\OwnerAccount;
+use Illuminate\Support\Facades\Hash;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     config([
-        'ownshell.owner.username' => 'admin',
-        'ownshell.owner.password_hash' => password_hash('password', PASSWORD_ARGON2ID),
         'ownshell.default_projects_root' => sys_get_temp_dir().'/ownshell-settings',
         'ownshell.terminal.signing_secret' => str_repeat('s', 32),
     ]);
 
-    $this->owner = User::factory()->create(['username' => 'admin']);
+    $this->owner = User::firstWhere('username', 'admin');
 });
 
 test('guests can not open the settings', function () {
@@ -30,10 +28,10 @@ test('everything is on one page', function () {
 test('the username and password can be changed and used to log in', function () {
     $this->actingAs($this->owner);
 
-    $this->patch(route('settings.account'), ['name' => 'Me', 'username' => 'Boss', 'current_password' => 'password'])
+    $this->patch(route('settings.account'), ['name' => 'Me', 'username' => 'Boss', 'current_password' => '12345678'])
         ->assertSessionHasNoErrors();
     $this->put(route('settings.password'), [
-        'current_password' => 'password',
+        'current_password' => '12345678',
         'password' => 'A-new-long-passw0rd!',
         'password_confirmation' => 'A-new-long-passw0rd!',
     ])->assertSessionHasNoErrors();
@@ -50,20 +48,26 @@ test('account changes need the current password', function () {
         ->patch(route('settings.account'), ['name' => 'Me', 'username' => 'boss', 'current_password' => 'wrong'])
         ->assertSessionHasErrors('current_password');
 
-    expect(app(OwnerAccount::class)->username())->toBe('admin');
+    expect($this->owner->fresh()->username)->toBe('admin');
 });
 
-test('the reset command returns to the environment credentials', function () {
-    app(OwnerAccount::class)->changePassword('something-else');
+test('a new database has the default account', function () {
+    expect(User::count())->toBe(1)
+        ->and(Hash::check('12345678', $this->owner->password))->toBeTrue();
+});
+
+test('the reset command returns to the default account', function () {
+    $this->owner->forceFill(['username' => 'boss', 'password' => 'something-else'])->save();
 
     $this->artisan('ownshell:reset-account')->assertSuccessful();
 
-    expect(app(OwnerAccount::class)->verify('password'))->toBeTrue();
+    expect(Hash::check('12345678', $this->owner->fresh()->password))->toBeTrue()
+        ->and($this->owner->fresh()->username)->toBe('admin');
 });
 
 test('the password can be confirmed with the owner password', function () {
     $this->actingAs($this->owner)
-        ->post(route('password.confirm.store'), ['password' => 'password'])
+        ->post(route('password.confirm.store'), ['password' => '12345678'])
         ->assertSessionHasNoErrors();
 });
 
