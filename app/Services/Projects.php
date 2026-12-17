@@ -38,6 +38,16 @@ class Projects
         $this->agent->call('projects.create', ['folder' => $environment->folder, 'name' => $name]);
     }
 
+    /** Hide a project folder. Its files stay on the server. */
+    public function delete(Environment $environment, string $name): void
+    {
+        $this->agent->call('projects.delete', [
+            'folder' => $environment->folder,
+            'name' => $name,
+            'container' => $environment->container,
+        ]);
+    }
+
     /** @return list<array{name: string, isRepository: bool, modifiedAt: int}> */
     private function in(Environment $environment): array
     {

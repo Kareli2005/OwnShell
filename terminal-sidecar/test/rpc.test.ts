@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, realpath, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { holdsOwnShell } from '../src/folders.ts';
 import { PtyManager } from '../src/ptyManager.ts';
 import { createServer } from '../src/server.ts';
 
@@ -71,4 +72,26 @@ test('folders can be browsed', async () => {
     assert.deepEqual((await call('folders.list', { path: `${base}/tree` })).body.result, { path: `${base}/tree`, folders: ['inner'] });
     assert.equal((await call('folders.list')).body.result.path, await realpath(homedir()));
     assert.equal((await call('folders.list', { path: `${base}/missing` })).status, 422);
+});
+
+test('a deleted project is hidden and its files are kept', async () => {
+    const folder = `${base}/delete`;
+    await call('folders.prepare', { folder: `${folder}/demo/deep` });
+    await writeFile(`${folder}/demo/keep.txt`, 'keep');
+
+    for (const name of ['..', '.', '', 'missing', 'demo/deep']) {
+        assert.equal((await call('projects.delete', { folder, name })).status, 422, name);
+    }
+
+    assert.equal((await call('projects.delete', { folder, name: 'demo' })).status, 200);
+    assert.deepEqual((await call('projects.list', { folder })).body.result, []);
+
+    const [hidden] = await readdir(folder);
+    assert.match(hidden, /^\.deleted-\d+-demo$/);
+    assert.equal(await readFile(`${folder}/${hidden}/keep.txt`, 'utf8'), 'keep');
+});
+
+test('the folder that holds OwnShell is recognised', () => {
+    assert.equal(holdsOwnShell(join(import.meta.dirname, '../..')), true);
+    assert.equal(holdsOwnShell('/srv/work'), false);
 });

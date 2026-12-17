@@ -68,7 +68,7 @@ class EnvironmentController extends Controller
     {
         abort_unless($environment->isDocker(), 403, 'The server environment can not be deleted.');
 
-        return $this->attempt('action', 'Environment deleted. Its project files were kept.', fn () => $this->environments->delete($environment));
+        return $this->attempt('delete', 'Environment deleted. Its project files were kept.', fn () => $this->environments->delete($environment));
     }
 
     private function attempt(string $field, string $message, Closure $action): RedirectResponse

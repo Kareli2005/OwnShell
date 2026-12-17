@@ -10,6 +10,7 @@ export type Target = { cwd: string; container?: string | null };
 
 type Session = {
     pty: IPty;
+    target: Target;
     buffer: string;
     listeners: Set<Listener>;
     timer?: NodeJS.Timeout;
@@ -65,11 +66,22 @@ export class PtyManager {
         session.timer = setTimeout(() => session.pty.kill('SIGHUP'), this.idleTtl);
     }
 
+    /** Close the shells that were opened in one project. */
+    closeIn(cwd: string, container: string | null): void {
+        this.sessions.forEach(({ pty, target }) => {
+            if (target.cwd === cwd && (target.container ?? null) === container) {
+                pty.kill('SIGHUP');
+            }
+        });
+    }
+
     closeAll(): void {
         this.sessions.forEach((session) => session.pty.kill('SIGHUP'));
     }
 
-    private create(key: string, { cwd, container }: Target, cols: number, rows: number): Session {
+    private create(key: string, target: Target, cols: number, rows: number): Session {
+        const { cwd, container } = target;
+
         if (!container && !existsSync(cwd)) {
             throw new Error(`Folder ${cwd} does not exist on the server.`);
         }
@@ -83,7 +95,7 @@ export class PtyManager {
             rows,
             env: { HOME, USER, PATH, LANG, TERM: 'xterm-256color' },
         });
-        const session: Session = { pty, buffer: '', listeners: new Set() };
+        const session: Session = { pty, target, buffer: '', listeners: new Set() };
 
         pty.onData((data) => {
             session.buffer = (session.buffer + data).slice(-BUFFER_LIMIT);

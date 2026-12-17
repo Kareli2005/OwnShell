@@ -14,7 +14,7 @@ type Options = {
 
 /** Serves shells to the app's own origin and answers signed requests from Laravel. */
 export function createServer({ host, port, secret, origin, manager }: Options): Server {
-    const server = createHttpServer(createRpc(secret));
+    const server = createHttpServer(createRpc(secret, (cwd, container) => manager.closeIn(cwd, container)));
     const sockets = new WebSocketServer({
         server,
         maxPayload: 64 * 1024,

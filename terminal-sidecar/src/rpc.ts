@@ -2,15 +2,16 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Containers } from './containers.ts';
-import { createProject, listFolders, listProjects, prepareFolder } from './folders.ts';
+import { createProject, hideProject, listFolders, listProjects, prepareFolder } from './folders.ts';
 import { validateToken } from './tokenValidator.ts';
 
 type Params = Record<string, unknown>;
+type CloseShells = (cwd: string, container: string | null) => void;
 
 const BODY_LIMIT = 64 * 1024;
 
 /** Answers signed requests from Laravel about containers and folders. */
-export function createRpc(secret: string, containers = new Containers()) {
+export function createRpc(secret: string, closeShells: CloseShells, containers = new Containers()) {
     const methods: Record<string, (params: Params) => unknown> = {
         'containers.list': () => containers.list(),
         'containers.create': ({ name, image, folder }) => containers.create(String(name), String(image), String(folder)),
@@ -22,6 +23,10 @@ export function createRpc(secret: string, containers = new Containers()) {
         'folders.list': ({ path }) => listFolders(path ? String(path) : homedir()),
         'projects.list': ({ folder }) => listProjects(String(folder)),
         'projects.create': ({ folder, name }) => createProject(String(folder), String(name)),
+        'projects.delete': async ({ folder, name, container }) => {
+            await hideProject(String(folder), String(name));
+            closeShells(join(container ? '/projects' : String(folder), String(name)), container ? String(container) : null);
+        },
     };
 
     return async (request: IncomingMessage, response: ServerResponse): Promise<void> => {

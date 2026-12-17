@@ -53,4 +53,17 @@ class ProjectController extends Controller
 
         return to_route('projects.index');
     }
+
+    public function destroy(Environment $environment, string $project): RedirectResponse
+    {
+        try {
+            $this->projects->delete($environment, $project);
+        } catch (AgentException $exception) {
+            throw ValidationException::withMessages(['delete' => $exception->getMessage()]);
+        }
+
+        Inertia::flash('toast', ['type' => 'success', 'message' => "{$project} deleted."]);
+
+        return to_route('projects.index');
+    }
 }

@@ -9,41 +9,37 @@ export default function Projects({
 }: {
     environments: ProjectGroup[];
 }) {
+    const failed = environments.filter(({ error }) => error);
+    const empty = environments.every(({ projects }) => projects.length === 0);
+
     return (
-        <BasePage title="Projects" description="Grouped by environment">
-            <div className="flex flex-col gap-8">
+        <BasePage title="Projects" description="Open a project or start one">
+            <div className="flex flex-col gap-6">
                 <NewProjectForm environments={environments} />
 
-                {environments.map(({ id, name, folder, projects, error }) => (
-                    <section key={id} className="space-y-3">
-                        <div>
-                            <h3 className="font-medium">{name}</h3>
-                            <p className="font-mono text-xs break-all text-muted-foreground">
-                                {folder}
-                            </p>
-                        </div>
-
-                        {error && (
-                            <p className="text-sm text-destructive">{error}</p>
-                        )}
-
-                        {!error && projects.length === 0 && (
-                            <p className="text-sm text-muted-foreground">
-                                No projects here yet.
-                            </p>
-                        )}
-
-                        <ul className="grid gap-4 md:grid-cols-3">
-                            {projects.map((project) => (
-                                <ProjectCard
-                                    key={project.name}
-                                    environment={id}
-                                    project={project}
-                                />
-                            ))}
-                        </ul>
-                    </section>
+                {failed.map(({ id, name, error }) => (
+                    <p key={id} className="text-sm text-destructive">
+                        {name}: {error}
+                    </p>
                 ))}
+
+                {empty && failed.length === 0 && (
+                    <p className="text-sm text-muted-foreground">
+                        No projects yet.
+                    </p>
+                )}
+
+                <ul className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+                    {environments.flatMap((environment) =>
+                        environment.projects.map((project) => (
+                            <ProjectCard
+                                key={`${environment.id}/${project.name}`}
+                                environment={environment}
+                                project={project}
+                            />
+                        )),
+                    )}
+                </ul>
             </div>
         </BasePage>
     );

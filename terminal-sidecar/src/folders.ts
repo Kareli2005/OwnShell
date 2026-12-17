@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { access, mkdir, readdir, realpath, stat } from 'node:fs/promises';
+import { access, mkdir, readdir, realpath, rename, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export type Project = { name: string; isRepository: boolean; modifiedAt: number };
@@ -59,5 +59,28 @@ export async function createProject(folder: string, name: string): Promise<void>
 
     await mkdir(join(folder, name)).catch(() => {
         throw new Error('This folder exists or can not be created.');
+    });
+}
+
+export function holdsOwnShell(path: string): boolean {
+    return `${import.meta.dirname}/`.startsWith(`${path}/`);
+}
+
+/** Hide a project by renaming its folder. No files are erased. */
+export async function hideProject(folder: string, name: string): Promise<void> {
+    const projects = await listProjects(folder);
+
+    if (!projects.some((project) => project.name === name)) {
+        throw new Error('This project does not exist.');
+    }
+
+    const root = await realpath(folder);
+
+    if (holdsOwnShell(join(root, name))) {
+        throw new Error('This folder contains OwnShell itself, so it can not be deleted here.');
+    }
+
+    await rename(join(root, name), join(root, `.deleted-${Date.now()}-${name}`)).catch(() => {
+        throw new Error('This project can not be deleted.');
     });
 }

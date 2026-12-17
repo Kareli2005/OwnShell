@@ -47,3 +47,18 @@ test('only existing projects can be opened', function () {
     $this->get(route('projects.show', [1, 'demo']))->assertInertia(fn (Assert $page) => $page->where('path', '/srv/work/demo'));
     $this->get(route('projects.show', [1, 'missing']))->assertNotFound();
 });
+
+test('a project can be deleted', function () {
+    $this->actingAs(User::factory()->create())
+        ->delete(route('projects.destroy', [1, 'demo']))
+        ->assertRedirect(route('projects.index'));
+
+    Http::assertSent(fn ($request) => $request['method'] === 'projects.delete'
+        && $request['params'] === ['folder' => '/srv/work', 'name' => 'demo', 'container' => null]);
+});
+
+test('guests can not delete projects', function () {
+    $this->delete(route('projects.destroy', [1, 'demo']))->assertRedirect(route('login'));
+
+    Http::assertNothingSent();
+});
