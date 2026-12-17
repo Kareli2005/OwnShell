@@ -6,6 +6,8 @@ import laravel from 'laravel-vite-plugin';
 import { bunny } from 'laravel-vite-plugin/fonts';
 import { defineConfig, lazyPlugins } from 'vite-plus';
 
+const devDomain = process.env.VITE_DEV_DOMAIN;
+
 export default defineConfig({
     plugins: lazyPlugins(() => [
         laravel({
@@ -25,6 +27,29 @@ export default defineConfig({
         }),
     ]),
     server: {
+        ...(devDomain && {
+            host: '0.0.0.0',
+            port: 5173,
+            strictPort: true,
+            origin: `https://${devDomain}`,
+            allowedHosts: [devDomain],
+            hmr: {
+                protocol: 'wss',
+                host: devDomain,
+                clientPort: 443,
+                path: 'vite-hmr',
+            },
+            fs: {
+                deny: [
+                    '.env',
+                    '.env.*',
+                    '*.{crt,pem,key}',
+                    '**/.git/**',
+                    '**/*.sqlite*',
+                    '**/storage/**',
+                ],
+            },
+        }),
         watch: {
             ignored: [
                 '**/.agents/**',
