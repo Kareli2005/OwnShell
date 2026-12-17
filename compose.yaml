@@ -3,7 +3,9 @@ x-app: &app
   pull_policy: never
   volumes:
     - .:/app
+    - ${PROJECTS_ROOT:-./storage/app/projects}:${PROJECTS_ROOT:-/projects}
   environment:
+    PROJECTS_ROOT: ${PROJECTS_ROOT:-/projects}
     DOMAIN: ${DOMAIN:-dev.vendigo.ge}
     APP_URL: https://${DOMAIN:-dev.vendigo.ge}
     APP_ENV: production
