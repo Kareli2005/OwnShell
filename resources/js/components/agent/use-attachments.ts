@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { base64, LIMIT } from '@/components/ide/upload';
+import { uuid } from '@/lib/browser';
 import { api } from '@/lib/api';
 import { store } from '@/routes/agent/files';
 
@@ -73,7 +74,7 @@ export function useAttachments(project: [number, string], chat: string) {
     const addOne = async (original: File) => {
         const image = IMAGES.includes(original.type);
         const attachment: Attachment = {
-            id: crypto.randomUUID(),
+            id: uuid(),
             chat,
             name: original.name,
             preview: image ? URL.createObjectURL(original) : undefined,

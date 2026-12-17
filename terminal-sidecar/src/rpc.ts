@@ -1,3 +1,4 @@
+import { Network, type NetworkInput } from './network.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
@@ -14,7 +15,7 @@ type CloseShells = (cwd: string, container: string | null) => void;
 const BODY_LIMIT = 16 * 1024 * 1024;
 
 /** Answers signed requests from Laravel about containers and folders. */
-export function createRpc(secret: string, closeShells: CloseShells, agents: AgentManager, containers = new Containers(), stats = new SystemStats()) {
+export function createRpc(secret: string, closeShells: CloseShells, agents: AgentManager, containers = new Containers(), stats = new SystemStats(), network = new Network()) {
     const closeProject = ({ folder, name, container }: Params) =>
         closeShells(join(container ? '/projects' : String(folder), String(name)), container ? String(container) : null);
 
@@ -27,6 +28,8 @@ export function createRpc(secret: string, closeShells: CloseShells, agents: Agen
             agents.upload(container ? String(container) : null, String(chat), String(name), String(data)),
         'agent.image': ({ container, chat, name }) => agents.image(container ? String(container) : null, String(chat), String(name)),
         'system.stats': () => stats.current(),
+        'network.status': () => network.status(),
+        'network.apply': (params) => network.apply(params as unknown as NetworkInput),
         'projects.usage': ({ folders }) => stats.usage((folders as unknown[]).map(String)),
         'files.list': (params) => files(params).list(String(params.path ?? '')),
         'files.all': (params) => files(params).all(),

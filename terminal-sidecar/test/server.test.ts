@@ -7,11 +7,10 @@ import { PtyManager } from '../src/ptyManager.ts';
 import { createServer } from '../src/server.ts';
 
 const secret = 's'.repeat(32);
-const origin = 'https://ownshell.test';
 
 test('a shell survives a reconnect', { timeout: 15_000 }, async () => {
     const manager = new PtyManager();
-    const server = createServer({ host: '127.0.0.1', port: 0, secret, origin, manager });
+    const server = createServer({ host: '127.0.0.1', port: 0, secret, manager });
     await once(server, 'listening');
     const { port } = server.address() as { port: number };
 
@@ -19,7 +18,7 @@ test('a shell survives a reconnect', { timeout: 15_000 }, async () => {
     const token = `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
 
     const connect = async () => {
-        const socket = new WebSocket(`ws://127.0.0.1:${port}/?token=${token}`, { origin });
+        const socket = new WebSocket(`ws://127.0.0.1:${port}/?token=${token}`, { origin: `http://127.0.0.1:${port}` });
         await once(socket, 'open');
 
         return socket;
@@ -58,7 +57,7 @@ test('a shell survives a reconnect', { timeout: 15_000 }, async () => {
 });
 
 test('other origins are refused', async () => {
-    const server = createServer({ host: '127.0.0.1', port: 0, secret, origin, manager: new PtyManager() });
+    const server = createServer({ host: '127.0.0.1', port: 0, secret, manager: new PtyManager() });
     await once(server, 'listening');
     const { port } = server.address() as { port: number };
 

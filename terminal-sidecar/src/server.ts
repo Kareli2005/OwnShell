@@ -2,6 +2,7 @@ import { createServer as createHttpServer, type Server } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { AgentManager } from './agent.ts';
 import { handleAgent } from './agentSocket.ts';
+import { Network } from './network.ts';
 import { PtyManager, type Listener } from './ptyManager.ts';
 import { createRpc } from './rpc.ts';
 import { validateToken, type TokenClaims } from './tokenValidator.ts';
@@ -10,23 +11,28 @@ type Options = {
     host: string;
     port: number;
     secret: string;
-    origin: string;
     manager: PtyManager;
     agents?: AgentManager;
+    network?: Network;
 };
 
+/** Whether the page that opens the socket is on the address it connects to. */
+function sameOrigin(origin = '', host = ''): boolean {
+    return URL.canParse(origin) && new URL(origin).host === host.toLowerCase();
+}
+
 /** Serves shells to the app's own origin and answers signed requests from Laravel. */
-export function createServer({ host, port, secret, origin, manager, agents = new AgentManager() }: Options): Server {
+export function createServer({ host, port, secret, manager, agents = new AgentManager(), network = new Network() }: Options): Server {
     const close = (cwd: string, container: string | null) => {
         manager.closeIn(cwd, container);
         agents.closeIn(cwd, container);
     };
-    const server = createHttpServer(createRpc(secret, close, agents));
+    const server = createHttpServer(createRpc(secret, close, agents, undefined, undefined, network));
     const sockets = new WebSocketServer({
         server,
         maxPayload: 1024 * 1024,
-        verifyClient: ({ req }: { req: { url?: string; headers: { origin?: string } } }) =>
-            req.headers.origin === origin && claimsFrom(req.url, secret) !== null,
+        verifyClient: ({ req }: { req: { url?: string; headers: { origin?: string; host?: string } } }) =>
+            sameOrigin(req.headers.origin, req.headers.host) && claimsFrom(req.url, secret) !== null,
     });
 
     sockets.on('connection', (socket, request) => {
