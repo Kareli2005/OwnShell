@@ -1,9 +1,10 @@
-import { Link } from '@inertiajs/react';
+import { Link, setLayoutProps } from '@inertiajs/react';
+import { ArrowLeft } from 'lucide-react';
 import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
 import BasePage from '@/layouts/page/base-page';
 import { settings } from '@/routes';
-import { index } from '@/routes/projects';
+import { index, show } from '@/routes/projects';
 
 type Props = {
     name: string;
@@ -12,13 +13,23 @@ type Props = {
 };
 
 export default function Project({ name, path, terminalEnabled }: Props) {
+    setLayoutProps({
+        breadcrumbs: [
+            { title: 'Projects', href: index() },
+            { title: name, href: show(name) },
+        ],
+    });
+
     return (
         <BasePage
-            title={name}
+            title={`Projects / ${name}`}
             description={path}
             actions={
                 <Button variant="outline" size="sm" asChild>
-                    <Link href={index()}>All projects</Link>
+                    <Link href={index()}>
+                        <ArrowLeft />
+                        Back
+                    </Link>
                 </Button>
             }
         >
@@ -43,7 +54,3 @@ export default function Project({ name, path, terminalEnabled }: Props) {
         </BasePage>
     );
 }
-
-Project.layout = {
-    breadcrumbs: [{ title: 'Projects', href: index() }],
-};
