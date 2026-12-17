@@ -120,3 +120,23 @@ test('server folders can be browsed', function () {
     auth()->logout();
     $this->getJson(route('folders.index'))->assertUnauthorized();
 });
+
+test('deleting an environment erases its projects', function () {
+    fakeAgent(['projects.list' => [['name' => 'demo']], 'containers.list' => []]);
+    $environment = dockerEnvironment();
+
+    $this->get(route('environments.index'))->assertInertia(fn (Assert $page) => $page->where('environments.1.projects', ['demo']));
+    $this->delete(route('environments.destroy', $environment))->assertSessionHasNoErrors();
+
+    Http::assertSent(fn ($request) => $request['method'] === 'projects.purge' && $request['params']['folder'] === '/srv/node');
+});
+
+test('a shared projects folder is not erased', function () {
+    fakeAgent([]);
+    $environment = dockerEnvironment();
+    dockerEnvironment('Twin');
+
+    $this->delete(route('environments.destroy', $environment))->assertSessionHasNoErrors();
+
+    Http::assertNotSent(fn ($request) => $request['method'] === 'projects.purge');
+});

@@ -150,3 +150,15 @@ test('project files can be edited but not left', async () => {
     assert.deepEqual((await run('list', { path: 'src' })).body.result, [{ name: 'b.js', directory: false }]);
     assert.equal(await readFile(`${folder}/secret.txt`, 'utf8'), 'secret');
 });
+
+test('purging erases projects but keeps loose files', async () => {
+    const folder = `${base}/purge`;
+    await call('folders.prepare', { folder: `${folder}/one` });
+    await call('folders.prepare', { folder: `${folder}/.deleted-1-old` });
+    await call('folders.prepare', { folder: `${folder}/.config` });
+    await writeFile(`${folder}/notes.txt`, 'keep');
+
+    assert.equal((await call('projects.purge', { folder })).status, 200);
+    assert.deepEqual((await readdir(folder)).sort(), ['.config', 'notes.txt']);
+    assert.equal((await call('projects.purge', { folder: `${folder}/missing` })).status, 200);
+});

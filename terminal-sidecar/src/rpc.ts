@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { Containers } from './containers.ts';
 import { ProjectFiles } from './files.ts';
-import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, renameProject } from './folders.ts';
+import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, purgeable, removeIfEmpty, renameProject } from './folders.ts';
 import { SystemStats } from './stats.ts';
 import { validateToken } from './tokenValidator.ts';
 
@@ -55,6 +55,19 @@ export function createRpc(secret: string, closeShells: CloseShells, containers =
             }
 
             await eraseFolder(path);
+        },
+        'projects.purge': async ({ folder, container }) => {
+            for (const { name, path } of await purgeable(String(folder))) {
+                if (container) {
+                    await containers.erase(String(container), name);
+                }
+
+                await eraseFolder(path);
+            }
+
+            if (container) {
+                await removeIfEmpty(String(folder));
+            }
         },
         'shells.close': ({ folder }) => closeShells(String(folder), null),
     };

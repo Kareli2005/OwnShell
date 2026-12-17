@@ -6,6 +6,7 @@ use App\Exceptions\AgentException;
 use App\Models\Environment;
 use App\Services\Environments;
 use App\Services\Features;
+use App\Services\Projects;
 use Closure;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,11 +19,21 @@ class EnvironmentController extends Controller
 {
     private const FOLDER = ['string', 'max:4096', 'starts_with:/'];
 
-    public function __construct(private Environments $environments) {}
+    public function __construct(private Environments $environments, private Projects $projects) {}
 
     public function index(): Response
     {
-        return Inertia::render('environments', ['environments' => fn () => $this->environments->all()]);
+        return Inertia::render('environments', [
+            'environments' => fn () => $this->environments->all()->map(function (array $environment) {
+                $model = Environment::query()->findOrFail($environment['id']);
+
+                return [
+                    ...$environment,
+                    'projects' => $this->projects->names($model),
+                    'sharesFolder' => $this->environments->sharesFolder($model),
+                ];
+            }),
+        ]);
     }
 
     public function store(Request $request): RedirectResponse
@@ -85,7 +96,7 @@ class EnvironmentController extends Controller
     {
         $features->confirmDeletion($request, $environment->name);
 
-        return $this->attempt('delete', 'Environment deleted. Its project files were kept.', fn () => $this->environments->delete($environment));
+        return $this->attempt('delete', 'Environment deleted.', fn () => $this->environments->delete($environment));
     }
 
     private function attempt(string $field, string $message, Closure $action): RedirectResponse

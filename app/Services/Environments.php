@@ -122,9 +122,23 @@ class Environments
         $this->agent->call('containers.stop', ['names' => $environments->pluck('container')->all()]);
     }
 
-    /** Remove the container or close the server shells. Project files are kept. */
+    /** Whether another environment uses the same projects folder. */
+    public function sharesFolder(Environment $environment): bool
+    {
+        return Environment::query()->whereKeyNot($environment->getKey())->where('folder', $environment->folder)->exists();
+    }
+
+    /** Permanently delete an environment with its projects, unless their folder is shared. */
     public function delete(Environment $environment): void
     {
+        if (! $this->sharesFolder($environment)) {
+            if (Environment::query()->pluck('folder')->contains(fn (string $folder) => str_starts_with($folder, $environment->folder.'/'))) {
+                throw new AgentException('Another environment keeps its projects inside this folder. Change that one first.');
+            }
+
+            $this->agent->call('projects.purge', ['folder' => $environment->folder, 'container' => $environment->container]);
+        }
+
         $environment->isDocker()
             ? $this->agent->call('containers.remove', ['name' => $environment->container])
             : $this->agent->call('shells.close', ['folder' => $environment->folder]);

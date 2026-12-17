@@ -21,6 +21,10 @@ type Props = {
     name: string;
     description: ReactNode;
     className?: string;
+    /** Extra content shown in the popup. */
+    children?: ReactNode;
+    /** Open the popup even when typing the name is turned off. */
+    alwaysAsk?: boolean;
 } & (
     | { url: string; onDelete?: never }
     | { url?: never; onDelete: (confirmation: string) => Promise<void> }
@@ -33,6 +37,8 @@ export default function ConfirmDelete({
     description,
     className,
     onDelete,
+    children,
+    alwaysAsk = false,
 }: Props) {
     const { errors, confirmDelete } = usePage<{ confirmDelete: boolean }>()
         .props;
@@ -83,6 +89,9 @@ export default function ConfirmDelete({
         });
     };
 
+    const asks = confirmDelete || alwaysAsk;
+    const ready = !confirmDelete || typed === phrase;
+
     const trigger = (
         <Button
             variant="ghost"
@@ -90,20 +99,20 @@ export default function ConfirmDelete({
             className={className}
             aria-label={`Delete ${name}`}
             disabled={busy}
-            onClick={confirmDelete ? undefined : destroy}
+            onClick={asks ? undefined : destroy}
         >
             <Trash2 />
         </Button>
     );
 
-    if (!confirmDelete) {
+    if (!asks) {
         return trigger;
     }
 
     const submit = (event: FormEvent) => {
         event.preventDefault();
 
-        if (typed === phrase) {
+        if (ready) {
             destroy();
         }
     };
@@ -124,30 +133,39 @@ export default function ConfirmDelete({
                         {description}
                     </DialogDescription>
                 </DialogHeader>
+                {children}
                 <form onSubmit={submit} className="space-y-4">
-                    <Field
-                        id="confirmation"
-                        label={`Type ${phrase} to confirm`}
-                        error={problem ?? errors.delete ?? errors.confirmation}
-                    >
-                        <Input
+                    {!confirmDelete && (
+                        <p className="text-sm text-destructive">
+                            {problem ?? errors.delete}
+                        </p>
+                    )}
+                    {confirmDelete && (
+                        <Field
                             id="confirmation"
-                            value={typed}
-                            onChange={(event) => setTyped(event.target.value)}
-                            autoComplete="off"
-                            spellCheck={false}
-                        />
-                    </Field>
+                            label={`Type ${phrase} to confirm`}
+                            error={
+                                problem ?? errors.delete ?? errors.confirmation
+                            }
+                        >
+                            <Input
+                                id="confirmation"
+                                value={typed}
+                                onChange={(event) =>
+                                    setTyped(event.target.value)
+                                }
+                                autoComplete="off"
+                                spellCheck={false}
+                            />
+                        </Field>
+                    )}
                     <DialogFooter>
                         <DialogClose asChild>
                             <Button type="button" variant="outline">
                                 Cancel
                             </Button>
                         </DialogClose>
-                        <Button
-                            variant="destructive"
-                            disabled={busy || typed !== phrase}
-                        >
+                        <Button variant="destructive" disabled={busy || !ready}>
                             Delete permanently
                         </Button>
                     </DialogFooter>

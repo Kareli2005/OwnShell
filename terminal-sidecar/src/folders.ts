@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { access, lstat, mkdir, readdir, realpath, rename, rm, stat } from 'node:fs/promises';
+import { access, lstat, mkdir, readdir, realpath, rename, rm, rmdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export type Project = { name: string; isRepository: boolean; modifiedAt: number };
@@ -106,4 +106,29 @@ export async function eraseFolder(path: string): Promise<void> {
     await rm(path, { recursive: true, force: true }).catch(() => {
         throw new Error('Some files belong to another user and could not be erased. Start the environment and try again, or remove them with sudo.');
     });
+}
+
+/** The folders purge would erase: every project, and those hidden by earlier deletions. */
+export async function purgeable(folder: string): Promise<{ name: string; path: string }[]> {
+    const root = await realpath(folder).catch(() => null);
+
+    if (root === null) {
+        return [];
+    }
+
+    const entries = await readdir(root, { withFileTypes: true });
+    const found = entries
+        .filter((entry) => entry.isDirectory() && (!entry.name.startsWith('.') || /^\.deleted-\d+-/.test(entry.name)))
+        .map(({ name }) => ({ name, path: join(root, name) }));
+
+    if (found.some(({ path }) => holdsOwnShell(path))) {
+        throw new Error('This folder contains OwnShell itself, so it can not be deleted here.');
+    }
+
+    return found;
+}
+
+/** Remove a folder only when nothing is left in it. */
+export async function removeIfEmpty(folder: string): Promise<void> {
+    await rmdir(folder).catch(() => {});
 }

@@ -28,6 +28,16 @@ class Projects
         })->all();
     }
 
+    /** @return list<string> Empty when the folder can not be read. */
+    public function names(Environment $environment): array
+    {
+        try {
+            return Arr::pluck($this->in($environment), 'name');
+        } catch (AgentException) {
+            return [];
+        }
+    }
+
     public function exists(Environment $environment, string $name): bool
     {
         return in_array($name, Arr::pluck($this->in($environment), 'name'), true);
@@ -68,6 +78,6 @@ class Projects
     /** @return list<array{name: string, isRepository: bool, modifiedAt: int}> */
     private function in(Environment $environment): array
     {
-        return $this->agent->call('projects.list', ['folder' => $environment->folder]);
+        return $this->agent->call('projects.list', ['folder' => $environment->folder]) ?? [];
     }
 }

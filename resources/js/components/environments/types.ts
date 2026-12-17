@@ -6,4 +6,6 @@ export type Environment = {
     folder: string;
     state: string;
     detail: string;
+    projects: string[];
+    sharesFolder: boolean;
 };
