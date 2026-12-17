@@ -78,12 +78,18 @@ function Bar({
     );
 }
 
-type Props = { usage: Usage | null; model: string };
+type Props = { usage: Usage | null; ready: boolean; model: string };
 
 /** Shows how full the context is and what is left of the plan. */
-export default function UsagePanel({ usage, model }: Props) {
+export default function UsagePanel({ usage, ready, model }: Props) {
     if (!usage) {
-        return <p className="text-sm text-muted-foreground">Loading usage.</p>;
+        return (
+            <p className="text-sm text-muted-foreground">
+                {ready
+                    ? 'Restart the OwnShell service on the server to see usage here.'
+                    : 'Loading usage.'}
+            </p>
+        );
     }
 
     const { context, limits, credits, tokens, plan, cost } = usage;

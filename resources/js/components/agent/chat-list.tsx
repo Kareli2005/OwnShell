@@ -1,6 +1,7 @@
 import { Search } from 'lucide-react';
 import { useState } from 'react';
 import type { Session } from '@/components/agent/types';
+import { Input } from '@/components/ui/input';
 import { cn } from '@/lib/utils';
 
 type Props = {
@@ -38,17 +39,17 @@ export default function ChatList({ sessions, active, onOpen }: Props) {
 
     return (
         <>
-            <label className="mx-3 mt-1 flex items-center gap-2 rounded-lg px-2 text-sm text-muted-foreground focus-within:bg-sidebar-accent">
-                <Search className="size-4 shrink-0" />
-                <input
+            <div className="relative px-3 pt-2 pb-1">
+                <Search className="pointer-events-none absolute top-4 left-5.5 size-4 text-muted-foreground" />
+                <Input
                     type="search"
                     value={filter}
                     onChange={(event) => setFilter(event.target.value)}
                     placeholder="Search chats"
                     aria-label="Search chats"
-                    className="h-9 w-full min-w-0 bg-transparent text-foreground outline-none placeholder:text-muted-foreground"
+                    className="h-8 bg-background pl-8"
                 />
-            </label>
+            </div>
             <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
                 {[...groups].map(([name, list]) => (
                     <section key={name}>

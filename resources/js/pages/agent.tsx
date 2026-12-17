@@ -291,15 +291,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
             <div className="relative flex min-h-0 flex-1">
                 {sidebar ? (
                     <aside className="absolute inset-y-0 left-0 z-20 flex w-64 shrink-0 flex-col border-r bg-sidebar md:static">
-                        <div className="flex items-center gap-1 p-2">
-                            <Button
-                                size="sm"
-                                className="flex-1"
-                                onClick={() => open(crypto.randomUUID())}
-                            >
-                                <Plus />
-                                New chat
-                            </Button>
+                        <div className="flex items-center gap-1 border-b py-1 pr-2 pl-3 text-sm">
+                            <span className="flex-1 font-medium">Chats</span>
                             <Button
                                 size="icon"
                                 variant="ghost"
@@ -309,6 +302,16 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                                 onClick={() => setSidebar(false)}
                             >
                                 <PanelLeftClose />
+                            </Button>
+                        </div>
+                        <div className="px-3 pt-3">
+                            <Button
+                                size="sm"
+                                className="w-full"
+                                onClick={() => open(crypto.randomUUID())}
+                            >
+                                <Plus />
+                                New chat
                             </Button>
                         </div>
                         <ChatList
@@ -419,6 +422,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     <aside className="absolute inset-y-0 right-0 z-10 w-72 shrink-0 overflow-y-auto border-l bg-background p-3 xl:static">
                         <UsagePanel
                             usage={chat.usage}
+                            ready={chat.ready}
                             model={
                                 chat.answering
                                     ? modelName(chat.models, chat.answering)
