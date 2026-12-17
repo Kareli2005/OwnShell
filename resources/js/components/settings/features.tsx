@@ -1,5 +1,5 @@
 import { router } from '@inertiajs/react';
-import { Button } from '@/components/ui/button';
+import Switch from '@/components/settings/switch';
 import { features as update } from '@/routes/settings';
 
 export type Feature = {
@@ -23,20 +23,17 @@ export default function Features({ features }: { features: Feature[] }) {
                             {feature.description}
                         </p>
                     </div>
-                    <Button
-                        variant={feature.enabled ? 'default' : 'outline'}
-                        size="sm"
-                        aria-pressed={feature.enabled}
-                        onClick={() =>
+                    <Switch
+                        checked={feature.enabled}
+                        label={feature.name}
+                        onChange={(enabled) =>
                             router.put(
                                 update(feature.key).url,
-                                { enabled: !feature.enabled },
+                                { enabled },
                                 { preserveScroll: true },
                             )
                         }
-                    >
-                        {feature.enabled ? 'Enabled' : 'Disabled'}
-                    </Button>
+                    />
                 </li>
             ))}
         </ul>

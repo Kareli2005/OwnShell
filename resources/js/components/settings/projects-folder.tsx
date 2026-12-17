@@ -3,6 +3,7 @@ import { useState } from 'react';
 import InputError from '@/components/input-error';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { cn } from '@/lib/utils';
 import { folder as update } from '@/routes/settings';
 
 export type FolderProps = {
@@ -27,21 +28,22 @@ export default function ProjectsFolder({
                 <>
                     <input type="hidden" name="mode" value={mode} />
 
-                    <div className="flex gap-2">
+                    <div className="inline-flex gap-1 rounded-lg bg-muted p-1">
                         {['default', 'custom'].map((option) => (
-                            <Button
+                            <button
                                 key={option}
                                 type="button"
-                                size="sm"
-                                variant={
-                                    mode === option ? 'default' : 'outline'
-                                }
                                 aria-pressed={mode === option}
                                 onClick={() => setMode(option)}
-                                className="capitalize"
+                                className={cn(
+                                    'cursor-pointer rounded-md px-4 py-1.5 text-sm capitalize transition-colors',
+                                    mode === option
+                                        ? 'bg-background font-medium shadow-xs'
+                                        : 'text-muted-foreground hover:text-foreground',
+                                )}
                             >
                                 {option}
-                            </Button>
+                            </button>
                         ))}
                     </div>
 
@@ -54,7 +56,9 @@ export default function ProjectsFolder({
                             required
                         />
                     ) : (
-                        <p className="font-mono text-sm">{defaultPath}</p>
+                        <p className="rounded-md border bg-muted/50 px-3 py-2 font-mono text-sm">
+                            {defaultPath}
+                        </p>
                     )}
                     <InputError message={errors.path} />
 

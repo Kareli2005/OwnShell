@@ -33,7 +33,7 @@ function PasswordField({
 
 export default function Account({ name, username }: AccountProps) {
     return (
-        <div className="space-y-8">
+        <div className="grid gap-8 md:grid-cols-2 md:divide-x">
             <Form
                 {...updateAccount.form()}
                 options={{ preserveScroll: true }}
@@ -77,7 +77,7 @@ export default function Account({ name, username }: AccountProps) {
                 {...password.form()}
                 options={{ preserveScroll: true }}
                 resetOnSuccess
-                className="space-y-4"
+                className="space-y-4 md:pl-8"
             >
                 {({ processing, errors }) => (
                     <>

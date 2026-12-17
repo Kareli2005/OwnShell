@@ -1,20 +1,37 @@
+import type { LucideIcon } from 'lucide-react';
 import type { PropsWithChildren } from 'react';
-import Heading from '@/components/heading';
 
 type Props = PropsWithChildren<{
     id: string;
+    icon: LucideIcon;
     title: string;
     description: string;
 }>;
 
-export default function Section({ id, title, description, children }: Props) {
+export default function Section({
+    id,
+    icon: Icon,
+    title,
+    description,
+    children,
+}: Props) {
     return (
         <section
             id={id}
-            className="scroll-mt-4 space-y-4 rounded-xl border border-sidebar-border/70 p-6 dark:border-sidebar-border"
+            className="scroll-mt-4 overflow-hidden rounded-xl border bg-card shadow-xs"
         >
-            <Heading variant="small" title={title} description={description} />
-            {children}
+            <header className="flex items-center gap-3 border-b px-6 py-4">
+                <span className="rounded-lg bg-muted p-2">
+                    <Icon className="size-4" />
+                </span>
+                <div>
+                    <h2 className="font-medium">{title}</h2>
+                    <p className="text-sm text-muted-foreground">
+                        {description}
+                    </p>
+                </div>
+            </header>
+            <div className="p-6">{children}</div>
         </section>
     );
 }
