@@ -70,7 +70,7 @@ function LocationRule({ location }: Pick<AccessProps, 'location'>) {
     const [longitude, setLongitude] = useState(
         String(location?.longitude ?? ''),
     );
-    const [radius, setRadius] = useState(String(location?.radius ?? 1000));
+    const [radius, setRadius] = useState(String(location?.radius ?? ''));
     const [problem, setProblem] = useState<string>();
     const [busy, setBusy] = useState(false);
 
@@ -145,6 +145,7 @@ function LocationRule({ location }: Pick<AccessProps, 'location'>) {
                             id="radius"
                             type="number"
                             min={100}
+                            placeholder="1000"
                             value={radius}
                             onChange={(event) => setRadius(event.target.value)}
                         />
