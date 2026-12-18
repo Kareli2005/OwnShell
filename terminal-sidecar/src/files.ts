@@ -137,7 +137,7 @@ export class ProjectFiles {
         await rm(target, { recursive: true }).catch(() => fail('This can not be deleted. It may belong to another user.'));
     }
 
-    private async root(): Promise<string> {
+    async root(): Promise<string> {
         const projects = await listProjects(this.folder);
 
         if (!projects.some(({ name }) => name === this.project)) {

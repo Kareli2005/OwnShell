@@ -16,6 +16,7 @@ import type { ComponentProps, DragEvent, KeyboardEvent } from 'react';
 import { toast } from 'sonner';
 import ConfirmDelete from '@/components/confirm-delete';
 import NameDialog from '@/components/ide/name-dialog';
+import { STATUS_STYLE } from '@/components/ide/git-panel';
 import { uploadDrop } from '@/components/ide/upload';
 import Reveal from '@/components/reveal';
 import { Button } from '@/components/ui/button';
@@ -30,6 +31,8 @@ type Props = {
     project: [number, string];
     active?: string;
     revision: number;
+    /** The git status letter of each changed file. */
+    marks: Map<string, string>;
     onOpen: (path: string) => void;
     /** Called before a file or folder is renamed or moved; false stops it. */
     canRename: (path: string) => boolean;
@@ -102,6 +105,13 @@ function Row({
     const { present } = usePresence(open);
     const target = entry.directory ? path : parent;
     const Icon = entry.directory ? (open ? FolderOpen : Folder) : File;
+    const mark = entry.directory
+        ? [...tree.marks.keys()].some((changed) =>
+              changed.startsWith(`${path}/`),
+          )
+            ? 'M'
+            : undefined
+        : tree.marks.get(path);
 
     const keys = (event: KeyboardEvent<HTMLButtonElement>) => {
         const action = { F2: 'Rename', Delete: 'Delete' }[event.key];
@@ -161,7 +171,21 @@ function Row({
                         )}
                     />
                     <Icon className="size-4 shrink-0 text-muted-foreground" />
-                    <span className="truncate">{entry.name}</span>
+                    <span
+                        className={cn('truncate', mark && STATUS_STYLE[mark])}
+                    >
+                        {entry.name}
+                    </span>
+                    {mark && (
+                        <span
+                            className={cn(
+                                'ml-auto shrink-0 pl-2 text-xs font-semibold',
+                                STATUS_STYLE[mark],
+                            )}
+                        >
+                            {entry.directory ? '•' : mark === '?' ? 'U' : mark}
+                        </span>
+                    )}
                 </button>
                 <span className="hidden shrink-0 animate-in fade-in-0 group-focus-within:flex group-hover:flex pointer-coarse:flex">
                     {entry.directory && (

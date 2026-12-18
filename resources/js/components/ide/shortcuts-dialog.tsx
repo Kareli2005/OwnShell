@@ -13,6 +13,7 @@ const shortcuts = [
     ['Ctrl + S', 'Save the file'],
     ['Ctrl + P', 'Open a file by name'],
     ['Ctrl + B', 'Show or hide the files'],
+    ['Alt + G', 'Show source control'],
     ['Ctrl + `', 'Show or hide the terminal'],
     ['Alt + N', 'New file'],
     ['Alt + W', 'Close the tab'],

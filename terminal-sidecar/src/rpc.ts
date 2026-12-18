@@ -5,6 +5,7 @@ import { dirname, join } from 'node:path';
 import type { AgentManager } from './agent.ts';
 import { Containers, INSTANCE } from './containers.ts';
 import { ProjectFiles } from './files.ts';
+import { ProjectGit } from './git.ts';
 import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, purgeable, removeIfEmpty, renameProject, UPLOADS } from './folders.ts';
 import { SystemStats } from './stats.ts';
 import { validateToken } from './tokenValidator.ts';
@@ -20,6 +21,9 @@ export function createRpc(secret: string, closeShells: CloseShells, agents: Agen
         closeShells(join(container ? '/projects' : String(folder), String(name)), container ? String(container) : null);
 
     const files = ({ folder, project }: Params) => new ProjectFiles(String(folder), String(project));
+
+    const git = ({ folder, project }: Params) => new ProjectGit(new ProjectFiles(String(folder), String(project)));
+    const paths = ({ paths }: Params) => ((paths as unknown[] | undefined) ?? []).map(String);
 
     const methods: Record<string, (params: Params) => unknown> = {
         'agent.status': ({ container }) => agents.runtime.status(container ? String(container) : null),
@@ -41,6 +45,16 @@ export function createRpc(secret: string, closeShells: CloseShells, agents: Agen
         'files.create': (params) => files(params).create(String(params.path), params.directory === true),
         'files.rename': (params) => files(params).rename(String(params.path), String(params.to)),
         'files.delete': (params) => files(params).delete(String(params.path)),
+        'git.status': (params) => git(params).status(),
+        'git.lines': (params) => git(params).lines(String(params.path)),
+        'git.branches': (params) => git(params).branches(),
+        'git.log': (params) => git(params).log(),
+        'git.init': (params) => git(params).init(),
+        'git.stage': (params) => git(params).stage(paths(params)),
+        'git.unstage': (params) => git(params).unstage(paths(params)),
+        'git.commit': (params) => git(params).commit(String(params.message)),
+        'git.checkout': (params) => git(params).checkout(String(params.branch), params.create === true),
+        'git.sync': (params) => git(params).sync(String(params.direction)),
         'containers.list': () => containers.list(),
         'containers.create': ({ name, image, folder }) => containers.create(String(name), String(image), String(folder)),
         'containers.start': ({ names }) => containers.change((names as unknown[]).map(String), 'start'),

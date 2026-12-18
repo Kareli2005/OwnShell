@@ -5,6 +5,7 @@ use App\Http\Controllers\DashboardController;
 use App\Http\Controllers\EnvironmentController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\FolderController;
+use App\Http\Controllers\GitController;
 use App\Http\Controllers\IdeController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProjectController;
@@ -48,6 +49,18 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::post('file', 'store')->name('store');
         Route::patch('file', 'rename')->name('rename');
         Route::delete('file', 'destroy')->name('destroy');
+    });
+    Route::controller(GitController::class)->prefix('api/ide/{environment}/{project}/git')->name('ide.git.')->group(function () {
+        Route::get('status', 'status')->name('status');
+        Route::get('lines', 'lines')->name('lines');
+        Route::get('branches', 'branches')->name('branches');
+        Route::get('log', 'log')->name('log');
+        Route::post('init', 'init')->name('init');
+        Route::post('stage', 'stage')->name('stage');
+        Route::post('unstage', 'unstage')->name('unstage');
+        Route::post('commit', 'commit')->name('commit');
+        Route::post('checkout', 'checkout')->name('checkout');
+        Route::post('sync', 'sync')->middleware('throttle:20,1')->name('sync');
     });
     Route::get('agent/{environment}/{project}', [AgentController::class, 'show'])->name('agent');
     Route::get('api/agent/{environment}/{project}/sessions', [AgentController::class, 'sessions'])->name('agent.sessions');
