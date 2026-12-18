@@ -1,5 +1,6 @@
 import { Head } from '@inertiajs/react';
 import {
+    Bot,
     Files,
     GitBranch,
     PanelLeftOpen,
@@ -34,7 +35,7 @@ import { useLayout } from '@/hooks/use-layout';
 import { usePresence } from '@/hooks/use-presence';
 import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
-import { dashboard } from '@/routes';
+import { agent, dashboard } from '@/routes';
 import { lines } from '@/routes/ide/git';
 import { show } from '@/routes/projects';
 
@@ -42,12 +43,14 @@ type Props = {
     projectName: string;
     environment: { id: number; name: string };
     terminalEnabled: boolean;
+    agentReady: boolean;
 };
 
 export default function Ide({
     projectName: name,
     environment,
     terminalEnabled,
+    agentReady,
 }: Props) {
     const project: [number, string] = [environment.id, name];
     const git = useGit(project);
@@ -216,6 +219,24 @@ export default function Ide({
                     <Save />
                     {!phone && 'Save'}
                 </Button>
+                {agentReady && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="pointer-coarse:h-10"
+                        asChild
+                    >
+                        <a
+                            href={agent(project).url}
+                            target="_blank"
+                            rel="noopener"
+                            aria-label="Agent mode"
+                        >
+                            <Bot />
+                            {!phone && 'Agent mode'}
+                        </a>
+                    </Button>
+                )}
                 {terminalEnabled && (
                     <Button
                         size="sm"

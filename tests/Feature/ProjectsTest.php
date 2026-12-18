@@ -44,7 +44,7 @@ test('project names can not leave the folder', function (string $name) {
 test('only existing projects can be opened', function () {
     $this->actingAs(User::factory()->create());
 
-    $this->get(route('projects.show', [1, 'demo']))->assertInertia(fn (Assert $page) => $page->where('path', '/srv/work/demo'));
+    $this->get(route('projects.show', [1, 'demo']))->assertRedirect(route('ide', [1, 'demo']));
     $this->get(route('projects.show', [1, 'missing']))->assertNotFound();
 });
 

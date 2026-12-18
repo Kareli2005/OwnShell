@@ -23,7 +23,7 @@ class ProjectController extends Controller
         return Inertia::render('projects', ['environments' => $this->projects->grouped()]);
     }
 
-    public function show(Request $request, Environment $environment, string $project, Features $features, CodingAgent $agent): Response|RedirectResponse
+    public function show(Environment $environment, string $project, CodingAgent $agent): RedirectResponse
     {
         try {
             abort_unless($this->projects->exists($environment, $project), 404);
@@ -31,19 +31,7 @@ class ProjectController extends Controller
             abort(503, $exception->getMessage());
         }
 
-        $ready = $agent->ready($environment);
-
-        if ($ready && ! $request->boolean('terminal')) {
-            return redirect()->route('agent', [$environment, $project]);
-        }
-
-        return Inertia::render('project', [
-            'projectName' => $project,
-            'environment' => $environment->only('id', 'name'),
-            'path' => $environment->path($project),
-            'terminalEnabled' => $features->enabled('terminal'),
-            'agentReady' => $ready,
-        ]);
+        return redirect()->route($agent->ready($environment) ? 'agent' : 'ide', [$environment, $project]);
     }
 
     public function store(Request $request): RedirectResponse

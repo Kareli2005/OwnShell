@@ -14,6 +14,10 @@ export default function FileViewer({ path, content }: Props) {
         const instance = monaco.editor.create(container.current!, {
             model: null,
             readOnly: true,
+            readOnlyMessage: { value: 'This file is read-only here.' },
+            fixedOverflowWidgets: true,
+            cursorBlinking: 'solid',
+            cursorWidth: 2,
             domReadOnly: true,
             automaticLayout: true,
             fontSize: 13,

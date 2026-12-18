@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Exceptions\AgentException;
 use App\Models\Environment;
+use App\Services\CodingAgent;
 use App\Services\Features;
 use App\Services\Projects;
 use Inertia\Inertia;
@@ -11,7 +12,7 @@ use Inertia\Response;
 
 class IdeController extends Controller
 {
-    public function __invoke(Environment $environment, string $project, Projects $projects, Features $features): Response
+    public function __invoke(Environment $environment, string $project, Projects $projects, Features $features, CodingAgent $agent): Response
     {
         try {
             abort_unless($projects->exists($environment, $project), 404);
@@ -23,6 +24,7 @@ class IdeController extends Controller
             'projectName' => $project,
             'environment' => $environment->only('id', 'name'),
             'terminalEnabled' => $features->enabled('terminal'),
+            'agentReady' => $agent->ready($environment),
         ]);
     }
 }
