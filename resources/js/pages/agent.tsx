@@ -345,12 +345,15 @@ export default function Agent({
                             />
                         )}
                         {item.text?.trim() && (
-                            <div className="group/sent flex max-w-[85%] items-start gap-1">
+                            <div className="group/sent flex max-w-[85%] flex-col items-end gap-1">
+                                <p className="rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
+                                    {item.text}
+                                </p>
                                 {!item.files && (
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="size-7 text-muted-foreground opacity-0 group-hover/sent:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
+                                        className="-mr-1.5 size-7 text-muted-foreground opacity-0 group-hover/sent:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
                                         aria-label="Edit and send again"
                                         title="Edit and send again"
                                         onClick={() => edit(item.text ?? '')}
@@ -358,9 +361,6 @@ export default function Agent({
                                         <Pencil />
                                     </Button>
                                 )}
-                                <p className="rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
-                                    {item.text}
-                                </p>
                             </div>
                         )}
                     </div>
