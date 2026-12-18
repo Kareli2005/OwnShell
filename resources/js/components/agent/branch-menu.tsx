@@ -105,13 +105,16 @@ export default function BranchMenu({
                 <GitBranch className="size-4 shrink-0" />
                 <SelectValue placeholder={branch ?? 'No branch'} />
             </SelectTrigger>
-            <SelectContent align="end">
+            <SelectContent
+                align="end"
+                className="max-w-[min(22rem,var(--radix-select-content-available-width))]"
+            >
                 {branches && branches.local.length > 0 && (
                     <SelectGroup>
                         <SelectLabel>Branches</SelectLabel>
                         {branches.local.map((name) => (
                             <SelectItem key={name} value={name}>
-                                {name}
+                                <span className="truncate">{name}</span>
                             </SelectItem>
                         ))}
                     </SelectGroup>
@@ -121,7 +124,7 @@ export default function BranchMenu({
                         <SelectLabel>Remote</SelectLabel>
                         {remote.map((name) => (
                             <SelectItem key={name} value={name}>
-                                {name}
+                                <span className="truncate">{name}</span>
                             </SelectItem>
                         ))}
                     </SelectGroup>
