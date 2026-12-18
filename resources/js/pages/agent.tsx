@@ -9,7 +9,6 @@ import {
     PanelLeftOpen,
     Plus,
     RefreshCw,
-    SquareTerminal,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SentFiles } from '@/components/agent/attachments';
@@ -39,7 +38,6 @@ import { uuid } from '@/lib/browser';
 import { cn } from '@/lib/utils';
 import { dashboard, ide } from '@/routes';
 import { sessions as sessionsRoute } from '@/routes/agent';
-import { show } from '@/routes/projects';
 
 type Props = {
     projectName: string;
@@ -497,20 +495,6 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             </span>
                         )
                     )}
-                </Button>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    className="pointer-coarse:h-10"
-                    asChild
-                >
-                    <a
-                        href={show(project, { query: { terminal: 1 } }).url}
-                        aria-label="Terminal mode"
-                    >
-                        <SquareTerminal />
-                        {!phone && <span>Terminal mode</span>}
-                    </a>
                 </Button>
                 <Button
                     size="sm"

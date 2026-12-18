@@ -17,14 +17,13 @@ beforeEach(function () {
 });
 
 test('the agent is offered only when configured', function () {
-    $this->get(route('projects.show', [1, 'demo']))->assertInertia(fn (Assert $page) => $page->where('agentReady', false));
+    $this->get(route('projects.show', [1, 'demo']))->assertRedirect(route('ide', [1, 'demo']));
     $this->get(route('agent', [1, 'demo']))->assertNotFound();
     $this->postJson(route('agent.token', [1, 'demo']))->assertNotFound();
 
     Environment::query()->whereKey(1)->update(['agent' => 'claude']);
 
     $this->get(route('projects.show', [1, 'demo']))->assertRedirect(route('agent', [1, 'demo']));
-    $this->get(route('projects.show', [1, 'demo', 'terminal' => 1]))->assertInertia(fn (Assert $page) => $page->where('agentReady', true));
     $this->get(route('agent', [1, 'demo']))->assertInertia(fn (Assert $page) => $page->component('agent')->where('path', '/srv/work/demo'));
 });
 
