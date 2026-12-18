@@ -1,6 +1,15 @@
-import { useState } from 'react';
-import { FilePreview } from '@/components/agent/files-panel';
-import FileTree from '@/components/ide/file-tree';
+import { File, Folder, Search } from "lucide-react";
+import { useEffect, useState } from "react";
+import { FilePreview } from "@/components/agent/files-panel";
+import FileTree from "@/components/ide/file-tree";
+import { Input } from "@/components/ui/input";
+import { api } from "@/lib/api";
+import { all } from "@/routes/ide/files";
+
+const SHOWN = 50;
+
+const matches = (path: string, query: string) =>
+    path.toLowerCase().includes(query);
 
 type Props = {
     project: [number, string];
@@ -17,21 +26,93 @@ export default function ProjectFiles({
     onRefresh,
 }: Props) {
     const [picked, setPicked] = useState<string>();
+    const [query, setQuery] = useState("");
+    const [paths, setPaths] = useState<string[]>([]);
+    const [environment, name] = project;
+
+    useEffect(() => {
+        api<string[]>(all([environment, name])).then(setPaths, () => {});
+    }, [environment, name, revision]);
+
+    const wanted = query.trim().toLowerCase();
+    const folders = new Set<string>();
+
+    for (const path of paths) {
+        const parts = path.split("/");
+
+        for (let i = 1; i < parts.length; i++) {
+            folders.add(parts.slice(0, i).join("/"));
+        }
+    }
+
+    const found = wanted
+        ? [
+              ...[...folders]
+                  .filter((p) => matches(p, wanted))
+                  .map((p) => ({ p, folder: true })),
+              ...paths
+                  .filter((p) => matches(p, wanted))
+                  .map((p) => ({ p, folder: false })),
+          ]
+              .sort((a, b) => a.p.length - b.p.length)
+              .slice(0, SHOWN)
+        : [];
 
     return (
         <div className="flex h-full min-h-0 flex-col gap-3">
-            <div className="max-h-72 min-h-32 shrink-0 overflow-hidden rounded-lg border">
-                <FileTree
-                    project={project}
-                    active={picked}
-                    revision={revision}
-                    marks={marks}
-                    readOnly
-                    onOpen={setPicked}
-                    onChange={onRefresh}
-                    onGone={() => {}}
-                    canRename={() => false}
+            <div className="relative shrink-0">
+                <Search className="absolute top-2.5 left-2.5 size-4 text-muted-foreground" />
+                <Input
+                    value={query}
+                    onChange={(event) => setQuery(event.target.value)}
+                    placeholder="Search files and folders"
+                    aria-label="Search files and folders"
+                    className="pl-8"
                 />
+            </div>
+            <div className="max-h-72 min-h-32 shrink-0 overflow-auto rounded-lg border">
+                {wanted ? (
+                    found.length ? (
+                        <ul className="p-1 text-sm">
+                            {found.map(({ p, folder }) => (
+                                <li key={`${folder}${p}`}>
+                                    <button
+                                        type="button"
+                                        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent"
+                                        onClick={() =>
+                                            folder
+                                                ? setQuery(`${p}/`)
+                                                : setPicked(p)
+                                        }
+                                    >
+                                        {folder ? (
+                                            <Folder className="size-4 shrink-0" />
+                                        ) : (
+                                            <File className="size-4 shrink-0" />
+                                        )}
+                                        <span className="truncate">{p}</span>
+                                    </button>
+                                </li>
+                            ))}
+                        </ul>
+                    ) : (
+                        <p className="p-3 text-sm text-muted-foreground">
+                            Nothing matches.
+                        </p>
+                    )
+                ) : (
+                    <FileTree
+                        project={project}
+                        active={picked}
+                        revision={revision}
+                        marks={marks}
+                        readOnly
+                        onOpen={setPicked}
+                        onChange={onRefresh}
+                        onGone={() => {}}
+                        canRename={() => false}
+                    />
+                )}
             </div>
             {picked ? (
                 <FilePreview
