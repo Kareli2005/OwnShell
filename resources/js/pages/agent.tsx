@@ -900,7 +900,7 @@ export default function Agent({
                                 onPointerDown={side.onPointerDown}
                             />
                             {tabs}
-                            <div className="min-h-0 flex-1 overflow-y-auto">
+                            <div className="-mx-1 -mt-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
                                 {usage}
                             </div>
                         </aside>
