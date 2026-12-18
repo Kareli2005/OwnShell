@@ -1,18 +1,67 @@
 # Setup
 
+## Requirements
+
+A Linux server with systemd, such as Ubuntu 24.04, and a user that is not root and can use `sudo`. You need:
+
+- Git, OpenSSL and `curl`
+- Docker with the Compose plugin, and your user in the `docker` group
+- Node 22.18 or newer and npm, installed on the server itself because the terminal service runs there
+- Claude Code installed and signed in, if you want to use the agent (see below)
+
+Check them:
+
+```bash
+docker compose version
+node --version
+id -nG | grep -w docker
+```
+
+If your user is not in the `docker` group, run `sudo usermod -aG docker $USER`, then log out and back in.
+
+## Install
+
+Clone the repository as your own user and run the setup script with `sudo`:
+
+```bash
+git clone <repository-url> OwnShell
+cd OwnShell
+sudo sh scripts/setup.sh
+```
+
+Do not run it as root without `sudo`, and do not copy `.env` from another copy.
+
+The script, in order:
+
+1. Creates `.env` from `.env.example` and fills in the missing values: a signing secret, ports, the projects folder and the instance name.
+2. Creates the shared Nginx proxy and a self-signed certificate.
+3. Builds and starts the containers. The first start installs the PHP and Node packages, creates the app key and the SQLite database and runs the migrations, so it can take a few minutes.
+4. Builds the frontend if `public/build` is missing.
+5. Installs the terminal service (`ownshell-terminal-<name>`), which runs on the server under your user, and starts it.
+
+When it finishes it prints the address, `http://SERVER-IP:8080` or the next free port. Open it and register the owner account.
+
+Check that it is running:
+
+```bash
+docker compose ps
+systemctl status ownshell-terminal-<name>
+```
+
 ## Owner account
 
 The first time you open OwnShell it asks you to register. Do it right after starting it: until an account exists, anyone who opens the site can register.
 
-## Install
+## Claude Code
 
-Clone the repository and run this inside it:
+The agent uses Claude Code from the server, or from a Docker environment if the project is in one. Install it and sign in as the user who ran the setup:
 
 ```bash
-sudo sh scripts/setup.sh
+curl -fsSL https://claude.ai/install.sh | bash
+claude
 ```
 
-It writes the missing values to `.env`, starts the app and installs the server service, then prints the address, `http://SERVER-IP:8080` or the next free port. It needs Docker and Node 22.18 or newer, and your user must be in the `docker` group.
+Follow the sign-in prompt, then pick the environment's agent in its settings.
 
 ## Domain and ports
 
