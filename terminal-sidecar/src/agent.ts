@@ -3,7 +3,7 @@ import { query as sdkQuery, type PermissionResult, type PermissionUpdate, type Q
 import { NO_USAGE, readAccount, readContext, readModels, type Model, type Usage } from './agentUsage.ts';
 import { agentEnvironment, AgentRuntime } from './agentRuntime.ts';
 import type { Target } from './ptyManager.ts';
-import { describeFiles, imageType, Uploads } from './uploads.ts';
+import { describeFiles, imageType, Uploads, uploadsRoot } from './uploads.ts';
 import { parseEntries, titleOf, Transcript, type Entry, type Item } from './transcript.ts';
 
 export type Mode = 'default' | 'acceptEdits' | 'plan' | 'auto';
@@ -26,8 +26,8 @@ const IDLE_TTL = 30 * 60 * 1000;
 const UNUSED_TTL = 30 * 1000;
 const CONTEXT_INTERVAL = 5000;
 const MAX_FILES = 10;
-const uploadsNote = (chat: string) =>
-    `Files the user attaches are saved in the uploads folder of the project, outside the source code. Files of this conversation are in uploads/chats/${chat}, and files that belong to the whole project are in uploads/files. When the user asks to move attached files into the project, move them to uploads/files with mv, and from then on treat them as project files, not as files of the conversation. Never commit the uploads folder.`;
+const uploadsNote = (root: string, chat: string) =>
+    `Files the user attaches are saved outside the source code, in the uploads folder of this project: ${root}. Files of this conversation are in ${root}/chats/${chat}, and files that belong to the whole project are in ${root}/files. When the user asks to move attached files into the project, move them to ${root}/files with mv, and from then on treat them as project files, not as files of the conversation. Never copy them into the source code unless asked.`;
 const IMAGE_LIMIT = 3.75 * 1024 * 1024;
 
 export const isChatId = (id: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id);
@@ -278,7 +278,8 @@ export class Chat {
                 ...(this.saved ? { resume: this.id } : { sessionId: this.id }),
                 ...(this.model ? { model: this.model } : {}),
                 permissionMode: this.mode,
-                systemPrompt: { type: 'preset', preset: 'claude_code', append: uploadsNote(this.id) },
+                systemPrompt: { type: 'preset', preset: 'claude_code', append: uploadsNote(uploadsRoot(this.target.cwd), this.id) },
+                additionalDirectories: [uploadsRoot(this.target.cwd)],
                 settingSources: ['user', 'project', 'local'],
                 includePartialMessages: true,
                 canUseTool: async (name, input, options) =>

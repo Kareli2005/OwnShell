@@ -1,12 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { posix } from 'node:path';
 import { agentEnvironment } from './agentRuntime.ts';
 
 export const UPLOAD_LIMIT = 30 * 1024 * 1024;
 const NAME = /^[0-9a-f]{8}-[^/\\\p{Cc}]{1,60}$/u;
 const OLD = '"$HOME/.ownshell/uploads/$2"';
-const READY = 'umask 077; mkdir -p "$1/uploads/chats" "$1/uploads/files" && { [ -e "$1/uploads/.gitignore" ] || printf "*\\n" > "$1/uploads/.gitignore"; }';
-const FIND = `folder="$1/uploads/chats/$2"; [ -f "$folder/$3" ] || folder=${OLD}; `;
+const READY = 'umask 077; mkdir -p "$1/chats" "$1/files"';
+const FIND = `folder="$1/chats/$2"; [ -f "$folder/$3" ] || folder=${OLD}; `;
 const OPENING = '<attached-files>';
 const CLOSING = '</attached-files>';
 
@@ -37,11 +38,14 @@ export function attachedIn(text: string): string[] | null {
         : null;
 }
 
-/** Keeps the files of a project in its uploads folder, apart from the source code. */
+/** The uploads folder of a project: a folder next to the projects, so it stays out of the source code. */
+export const uploadsRoot = (cwd: string) => posix.join(posix.dirname(cwd), 'uploads', posix.basename(cwd));
+
+/** Keeps the files of a project in the uploads folder of its environment. */
 export class Uploads {
     /** Create the uploads folder of a project with a place for chats and one for project files. */
     async prepare(container: string | null, cwd: string): Promise<void> {
-        await this.run(container, READY, [cwd]);
+        await this.run(container, READY, [uploadsRoot(cwd)]);
     }
 
     /** Save a file in the folder of a conversation and return its new name. */
@@ -55,7 +59,7 @@ export class Uploads {
         const clean = Array.from(name.replace(/[^\p{L}\p{M}\p{N}._ -]/gu, '_')).slice(-60).join('') || 'file';
         const stored = `${randomBytes(4).toString('hex')}-${clean}`;
 
-        await this.run(container, `${READY} && mkdir -p "$1/uploads/chats/$2" && cat > "$1/uploads/chats/$2/$3"`, [cwd, chat, stored], content);
+        await this.run(container, `${READY} && mkdir -p "$1/chats/$2" && cat > "$1/chats/$2/$3"`, [uploadsRoot(cwd), chat, stored], content);
 
         return stored;
     }
@@ -63,13 +67,13 @@ export class Uploads {
     async path(container: string | null, cwd: string, chat: string, name: string): Promise<string> {
         this.check(name);
 
-        return (await this.run(container, `${FIND}test -f "$folder/$3" && printf %s "$folder/$3"`, [cwd, chat, name])).toString();
+        return (await this.run(container, `${FIND}test -f "$folder/$3" && printf %s "$folder/$3"`, [uploadsRoot(cwd), chat, name])).toString();
     }
 
     async read(container: string | null, cwd: string, chat: string, name: string): Promise<Buffer> {
         this.check(name);
 
-        return this.run(container, `${FIND}cat -- "$folder/$3"`, [cwd, chat, name]);
+        return this.run(container, `${FIND}cat -- "$folder/$3"`, [uploadsRoot(cwd), chat, name]);
     }
 
     private check(name: string): void {

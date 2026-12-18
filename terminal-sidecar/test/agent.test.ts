@@ -1,15 +1,17 @@
 import assert from 'node:assert/strict';
 import { mkdtempSync } from 'node:fs';
-import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
+import { mkdtemp, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { AgentManager, type ChatEvent } from '../src/agent.ts';
 import { AgentRuntime } from '../src/agentRuntime.ts';
-import { describeFiles, imageType, Uploads } from '../src/uploads.ts';
+import { describeFiles, imageType, Uploads, uploadsRoot } from '../src/uploads.ts';
 import { titleOf, parseEntries, Transcript } from '../src/transcript.ts';
 
-const CWD = mkdtempSync(join(tmpdir(), 'ownshell-project-'));
+const BASE = mkdtempSync(join(tmpdir(), 'ownshell-'));
+const CWD = join(BASE, 'demo');
+const UPLOADS = uploadsRoot(CWD);
 const ID = '11111111-2222-3333-4444-555555555555';
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 
@@ -184,9 +186,8 @@ test('sends attached files and shows them again later', async () => {
         const path = await new Uploads().path(null, CWD, ID, text);
 
         assert.match(image, /^[0-9a-f]{8}-a b\.png$/);
-        assert.ok(path.startsWith(`${CWD}/uploads/chats/${ID}/`) && !text.includes('/'));
-        assert.equal((await readFile(`${CWD}/uploads/.gitignore`, 'utf8')).trim(), '*');
-        assert.ok((await stat(`${CWD}/uploads/files`)).isDirectory());
+        assert.ok(path.startsWith(`${UPLOADS}/chats/${ID}/`) && !text.includes('/'));
+        assert.ok((await stat(`${UPLOADS}/files`)).isDirectory());
         assert.deepEqual(await manager.image(null, CWD, ID, image), { type: 'image/png', data: png.toString('base64') });
         await assert.rejects(manager.image(null, CWD, ID, text), /not an image/);
         await assert.rejects(manager.image(null, CWD, ID, '../secret'), /Unknown/);

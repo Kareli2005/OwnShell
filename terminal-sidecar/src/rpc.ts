@@ -1,11 +1,11 @@
 import { Network, type NetworkInput } from './network.ts';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { AgentManager } from './agent.ts';
 import { Containers, INSTANCE } from './containers.ts';
 import { ProjectFiles } from './files.ts';
-import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, purgeable, removeIfEmpty, renameProject } from './folders.ts';
+import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, purgeable, removeIfEmpty, renameProject, UPLOADS } from './folders.ts';
 import { SystemStats } from './stats.ts';
 import { validateToken } from './tokenValidator.ts';
 
@@ -67,6 +67,7 @@ export function createRpc(secret: string, closeShells: CloseShells, agents: Agen
             }
 
             await eraseFolder(path);
+            await eraseFolder(join(dirname(path), UPLOADS, String(params.name)));
         },
         'projects.purge': async ({ folder, container }) => {
             for (const { name, path } of await purgeable(String(folder))) {
