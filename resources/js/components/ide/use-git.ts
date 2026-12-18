@@ -1,6 +1,6 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '@/lib/api';
-import { status } from '@/routes/ide/git';
+import { useCallback, useEffect, useRef, useState } from "react";
+import { api } from "@/lib/api";
+import { status } from "@/routes/ide/git";
 
 export type Change = {
     path: string;
@@ -20,7 +20,7 @@ export type GitStatus = {
 };
 
 export type Marker = {
-    type: 'added' | 'modified' | 'deleted';
+    type: "added" | "modified" | "deleted";
     from: number;
     to: number;
 };
@@ -31,6 +31,7 @@ const REFRESH_EVERY = 10_000;
 export function useGit(project: [number, string]) {
     const [state, setState] = useState<GitStatus>();
     const [stamp, setStamp] = useState(0);
+    const [error, setError] = useState<string>();
     const [environment, name] = project;
     const latest = useRef(0);
 
@@ -42,16 +43,19 @@ export function useGit(project: [number, string]) {
 
             if (request === latest.current) {
                 setState(found);
+                setError(undefined);
                 setStamp((value) => value + 1);
             }
-        } catch {
-            // The next refresh tries again.
+        } catch (failure) {
+            if (request === latest.current) {
+                setError(failure instanceof Error ? failure.message : "Failed");
+            }
         }
     }, [environment, name]);
 
     useEffect(() => {
         const visible = () => {
-            if (document.visibilityState === 'visible') {
+            if (document.visibilityState === "visible") {
                 void refresh();
             }
         };
@@ -59,13 +63,13 @@ export function useGit(project: [number, string]) {
         visible();
 
         const timer = setInterval(visible, REFRESH_EVERY);
-        document.addEventListener('visibilitychange', visible);
-        window.addEventListener('focus', visible);
+        document.addEventListener("visibilitychange", visible);
+        window.addEventListener("focus", visible);
 
         return () => {
             clearInterval(timer);
-            document.removeEventListener('visibilitychange', visible);
-            window.removeEventListener('focus', visible);
+            document.removeEventListener("visibilitychange", visible);
+            window.removeEventListener("focus", visible);
         };
     }, [refresh]);
 
@@ -74,5 +78,5 @@ export function useGit(project: [number, string]) {
     state?.staged.forEach(({ path, status }) => marks.set(path, status));
     state?.changes.forEach(({ path, status }) => marks.set(path, status));
 
-    return { state, stamp, marks, refresh };
+    return { state, stamp, marks, refresh, error };
 }
