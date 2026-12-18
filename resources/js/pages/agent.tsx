@@ -429,12 +429,20 @@ export default function Agent({
         }
     };
 
+    const names = ['usage', 'files', 'changes'] as const;
     const tabs = (
         <div
-            className="mb-3 flex gap-1 rounded-lg bg-muted p-1 text-sm"
+            className="relative mb-3 flex gap-1 rounded-lg bg-muted p-1 text-sm"
             role="tablist"
         >
-            {(['usage', 'files', 'changes'] as const).map((tab) => (
+            <span
+                aria-hidden
+                className="absolute inset-y-1 left-1 w-[calc((100%-1.5rem)/3)] rounded-md bg-background shadow-sm transition-transform"
+                style={{
+                    transform: `translateX(calc(${names.indexOf(panel)} * (100% + 0.25rem)))`,
+                }}
+            />
+            {names.map((tab) => (
                 <button
                     key={tab}
                     type="button"
@@ -442,8 +450,8 @@ export default function Agent({
                     aria-selected={panel === tab}
                     onClick={() => setPanel(tab)}
                     className={cn(
-                        'flex-1 rounded-md px-2 py-1 capitalize pointer-coarse:py-2',
-                        panel === tab && 'bg-background shadow-sm',
+                        'relative flex-1 rounded-md px-2 py-1 capitalize transition-colors pointer-coarse:py-2',
+                        panel !== tab && 'text-muted-foreground',
                     )}
                 >
                     {tab}
@@ -693,7 +701,7 @@ export default function Agent({
 
                 <main className="relative flex min-w-0 flex-1 flex-col">
                     {dropping && (
-                        <div className="pointer-events-none fixed inset-3 z-50 flex animate-in items-center justify-center rounded-2xl border-2 border-dashed border-primary/60 bg-background/80 backdrop-blur-sm duration-150 fade-in-0 zoom-in-98">
+                        <div className="pointer-events-none fixed inset-3 z-50 flex animate-in items-center justify-center rounded-2xl border-2 border-dashed border-primary/60 bg-background/80 backdrop-blur-sm duration-(--duration-ui) fade-in-0 zoom-in-98">
                             <div className="flex flex-col items-center gap-3 text-center">
                                 <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
                                     <Upload className="size-6" />

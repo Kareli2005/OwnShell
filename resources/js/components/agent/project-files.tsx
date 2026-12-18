@@ -67,7 +67,7 @@ export default function ProjectFiles({
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Search files and folders"
                     aria-label="Search files and folders"
-                    className="pl-8 focus-visible:ring-2 focus-visible:ring-inset"
+                    className="pl-8 transition-[color,box-shadow] duration-(--duration-ui) focus-visible:ring-2 focus-visible:ring-inset"
                 />
             </div>
             <div className="max-h-72 min-h-32 shrink-0 overflow-auto rounded-lg border">

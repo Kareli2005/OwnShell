@@ -8,7 +8,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme {
-    --default-transition-duration: 300ms;
+    --duration-ui: 300ms;
+    --default-transition-duration: var(--duration-ui);
 
     --font-sans:
         'Instrument Sans', ui-sans-serif, system-ui, sans-serif,
@@ -208,7 +209,7 @@
 }
 
 [data-sonner-toast] {
-    transition-duration: 300ms !important;
+    transition-duration: var(--duration-ui) !important;
 }
 
 @media (prefers-reduced-motion: reduce) {
