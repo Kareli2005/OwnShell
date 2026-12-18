@@ -1,10 +1,10 @@
-import { Link, setLayoutProps } from '@inertiajs/react';
-import { ArrowLeft, Bot, Code } from 'lucide-react';
-import TerminalPanel from '@/components/terminal/terminal-panel';
-import { Button } from '@/components/ui/button';
-import BasePage from '@/layouts/page/base-page';
-import { agent, ide, settings } from '@/routes';
-import { index, show } from '@/routes/projects';
+import { Link, setLayoutProps } from "@inertiajs/react";
+import { ArrowLeft, Bot, Code } from "lucide-react";
+import TerminalPanel from "@/components/terminal/terminal-panel";
+import { Button } from "@/components/ui/button";
+import BasePage from "@/layouts/page/base-page";
+import { agent, ide, settings } from "@/routes";
+import { index, show } from "@/routes/projects";
 
 type Props = {
     projectName: string;
@@ -23,8 +23,11 @@ export default function Project({
 }: Props) {
     setLayoutProps({
         breadcrumbs: [
-            { title: 'Projects', href: index() },
-            { title: name, href: show([environment.id, name]) },
+            { title: "Projects", href: index() },
+            {
+                title: name,
+                href: show([environment.id, name], { query: { terminal: 1 } }),
+            },
         ],
     });
 
@@ -42,14 +45,10 @@ export default function Project({
                     </Button>
                     {agentReady && (
                         <Button size="sm" asChild>
-                            <a
-                                href={agent([environment.id, name]).url}
-                                target="_blank"
-                                rel="noopener"
-                            >
+                            <Link href={agent([environment.id, name])}>
                                 <Bot />
                                 Agent mode
-                            </a>
+                            </Link>
                         </Button>
                     )}
                     <Button size="sm" asChild>
@@ -69,7 +68,7 @@ export default function Project({
                 <TerminalPanel environment={environment.id} project={name} />
             ) : (
                 <p className="text-sm text-muted-foreground">
-                    The terminal is turned off.{' '}
+                    The terminal is turned off.{" "}
                     <Link
                         href={`${settings().url}#features`}
                         className="underline"
