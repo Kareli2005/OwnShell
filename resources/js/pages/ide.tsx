@@ -27,6 +27,8 @@ import type { Marker } from '@/components/ide/use-git';
 import { useResize } from '@/components/ide/use-resize';
 import { useShortcuts } from '@/components/ide/use-shortcuts';
 import Reveal from '@/components/reveal';
+import ProjectSwitcher from '@/components/project-switcher';
+import type { ProjectGroup } from '@/components/project-switcher';
 import SideRail from '@/components/side-rail';
 import SlidePanel from '@/components/slide-panel';
 import TerminalPanel from '@/components/terminal/terminal-panel';
@@ -37,13 +39,13 @@ import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { agent, dashboard } from '@/routes';
 import { lines } from '@/routes/ide/git';
-import { show } from '@/routes/projects';
 
 type Props = {
     projectName: string;
     environment: { id: number; name: string };
     terminalEnabled: boolean;
     agentReady: boolean;
+    groups?: ProjectGroup[];
 };
 
 export default function Ide({
@@ -51,6 +53,7 @@ export default function Ide({
     environment,
     terminalEnabled,
     agentReady,
+    groups,
 }: Props) {
     const project: [number, string] = [environment.id, name];
     const git = useGit(project);
@@ -212,12 +215,7 @@ export default function Ide({
                     {phone ? <AppLogoIcon className="size-6" /> : <AppLogo />}
                 </a>
                 <span className="text-muted-foreground">/</span>
-                <a
-                    href={show(project).url}
-                    className="min-w-0 truncate font-medium hover:underline"
-                >
-                    {name}
-                </a>
+                <ProjectSwitcher project={project} groups={groups} mode="ide" />
                 {!phone && (
                     <span className="truncate text-muted-foreground">
                         {environment.name}
@@ -236,19 +234,6 @@ export default function Ide({
                     <Save />
                     {!phone && 'Save'}
                 </Button>
-                {agentReady && (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="pointer-coarse:h-10"
-                        asChild
-                    >
-                        <a href={agent(project).url} aria-label="Agent mode">
-                            <Bot />
-                            {!phone && 'Agent mode'}
-                        </a>
-                    </Button>
-                )}
                 {terminalEnabled && (
                     <Button
                         size="sm"
@@ -260,6 +245,19 @@ export default function Ide({
                     >
                         <SquareTerminal />
                         {!phone && 'Terminal'}
+                    </Button>
+                )}
+                {agentReady && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="pointer-coarse:h-10"
+                        asChild
+                    >
+                        <a href={agent(project).url} aria-label="Agent mode">
+                            <Bot />
+                            {!phone && 'Agent mode'}
+                        </a>
                     </Button>
                 )}
             </header>

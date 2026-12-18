@@ -5,6 +5,7 @@ import {
     Files,
     Gauge,
     Menu,
+    Pencil,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
@@ -23,6 +24,8 @@ import CopyButton from '@/components/agent/copy-button';
 import FilesPanel from '@/components/agent/files-panel';
 import Markdown from '@/components/agent/markdown';
 import { modelName } from '@/components/agent/model-menu';
+import MessageQueue from '@/components/agent/message-queue';
+import type { Queued } from '@/components/agent/message-queue';
 import PermissionCard from '@/components/agent/permission-card';
 import Steps from '@/components/agent/steps';
 import type { Item, Session } from '@/components/agent/types';
@@ -31,6 +34,8 @@ import { useAgent } from '@/components/agent/use-agent';
 import { useAttachments } from '@/components/agent/use-attachments';
 import { useGit } from '@/components/ide/use-git';
 import { useLayout } from '@/hooks/use-layout';
+import ProjectSwitcher from '@/components/project-switcher';
+import type { ProjectGroup } from '@/components/project-switcher';
 import SideRail from '@/components/side-rail';
 import { useResize } from '@/components/ide/use-resize';
 import SlidePanel from '@/components/slide-panel';
@@ -49,6 +54,7 @@ type Props = {
     projectName: string;
     environment: { id: number; name: string };
     path: string;
+    groups?: ProjectGroup[];
 };
 
 const suggestions: [string, string][] = [
@@ -91,10 +97,17 @@ function toRows(items: Item[]): Item[][] {
     return rows;
 }
 
-export default function Agent({ projectName: name, environment, path }: Props) {
+export default function Agent({
+    projectName: name,
+    environment,
+    path,
+    groups,
+}: Props) {
     const project: [number, string] = [environment.id, name];
     const [chatId, setChatId] = useState(chatInUrl);
     const [text, setText] = useState('');
+    const [queue, setQueue] = useState<Queued[]>([]);
+    const dispatched = useRef(false);
     const [history, setHistory] = useState<Session[]>([]);
     const [loaded, setLoaded] = useState(false);
     const { layout, docked } = useLayout();
@@ -235,6 +248,37 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         }
     }, [chat.items]);
 
+    useEffect(() => {
+        setQueue([]);
+    }, [chatId]);
+
+    useEffect(() => {
+        if (chat.running || chat.error) {
+            dispatched.current = false;
+        }
+    }, [chat.running, chat.error]);
+
+    const submit = chat.submit;
+
+    useEffect(() => {
+        if (
+            chat.ready &&
+            !chat.running &&
+            queue.length > 0 &&
+            !dispatched.current
+        ) {
+            const [next, ...rest] = queue;
+
+            dispatched.current = true;
+            follow.current = true;
+            setQueue(rest);
+            submit(next.text, next.files);
+        }
+    }, [chat.ready, chat.running, queue, submit]);
+
+    const edit = (message: string) =>
+        setText((current) => (current ? `${current}\n${message}` : message));
+
     const composer = (
         <div className="mx-auto w-full max-w-3xl space-y-2">
             {(chat.error || branchError) && (
@@ -242,6 +286,16 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     {chat.error || branchError}
                 </p>
             )}
+            <MessageQueue
+                items={queue}
+                onRemove={(item) =>
+                    setQueue((list) => list.filter(({ id }) => id !== item.id))
+                }
+                onEdit={(item) => {
+                    setQueue((list) => list.filter(({ id }) => id !== item.id));
+                    edit(item.text);
+                }}
+            />
             <Composer
                 compact={phone}
                 text={text}
@@ -257,7 +311,17 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 effort={chat.effort}
                 onSubmit={(message, names) => {
                     follow.current = true;
-                    chat.submit(message, names);
+
+                    if (chat.running || queue.length > 0) {
+                        setQueue((list) => [
+                            ...list,
+                            { id: uuid(), text: message, files: names },
+                        ]);
+                    } else {
+                        dispatched.current = true;
+                        chat.submit(message, names);
+                    }
+
                     files.clear();
                 }}
                 onStop={chat.stop}
@@ -281,9 +345,23 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             />
                         )}
                         {item.text?.trim() && (
-                            <p className="max-w-[85%] rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
-                                {item.text}
-                            </p>
+                            <div className="group/sent flex max-w-[85%] flex-col items-end gap-1">
+                                <p className="rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
+                                    {item.text}
+                                </p>
+                                {!item.files && (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="-mr-1.5 size-7 text-muted-foreground transition-[color,box-shadow,opacity] opacity-0 group-hover/sent:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
+                                        aria-label="Edit and send again"
+                                        title="Edit and send again"
+                                        onClick={() => edit(item.text ?? '')}
+                                    >
+                                        <Pencil />
+                                    </Button>
+                                )}
+                            </div>
                         )}
                     </div>
                 );
@@ -293,7 +371,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         <Markdown text={item.text ?? ''} />
                         <CopyButton
                             text={() => item.text ?? ''}
-                            className="mt-1 -ml-1.5 opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
+                            className="mt-1 -ml-1.5 transition-[color,box-shadow,opacity] opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
                         />
                     </div>
                 );
@@ -421,12 +499,20 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         }
     };
 
+    const names = ['usage', 'files', 'changes'] as const;
     const tabs = (
         <div
-            className="mb-3 flex gap-1 rounded-lg bg-muted p-1 text-sm"
+            className="relative mb-3 flex gap-1 rounded-lg bg-muted p-1 text-sm"
             role="tablist"
         >
-            {(['usage', 'files', 'changes'] as const).map((tab) => (
+            <span
+                aria-hidden
+                className="absolute inset-y-1 left-1 w-[calc((100%-1.5rem)/3)] rounded-md bg-background shadow-sm transition-transform"
+                style={{
+                    transform: `translateX(calc(${names.indexOf(panel)} * (100% + 0.25rem)))`,
+                }}
+            />
+            {names.map((tab) => (
                 <button
                     key={tab}
                     type="button"
@@ -434,8 +520,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     aria-selected={panel === tab}
                     onClick={() => setPanel(tab)}
                     className={cn(
-                        'flex-1 rounded-md px-2 py-1 capitalize pointer-coarse:py-2',
-                        panel === tab && 'bg-background shadow-sm',
+                        'relative flex-1 rounded-md px-2 py-1 capitalize transition-colors pointer-coarse:py-2',
+                        panel !== tab && 'text-muted-foreground',
                     )}
                 >
                     {tab}
@@ -526,7 +612,11 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         )}
                     </a>
                     <span className="text-muted-foreground">/</span>
-                    <span className="min-w-0 truncate font-medium">{name}</span>
+                    <ProjectSwitcher
+                        project={project}
+                        groups={groups}
+                        mode="agent"
+                    />
                     {!phone && (
                         <span className="truncate text-muted-foreground">
                             {environment.name}
@@ -681,7 +771,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
                 <main className="relative flex min-w-0 flex-1 flex-col">
                     {dropping && (
-                        <div className="pointer-events-none fixed inset-3 z-50 flex animate-in items-center justify-center rounded-2xl border-2 border-dashed border-primary/60 bg-background/80 backdrop-blur-sm duration-150 fade-in-0 zoom-in-98">
+                        <div className="pointer-events-none fixed inset-3 z-50 flex animate-in items-center justify-center rounded-2xl border-2 border-dashed border-primary/60 bg-background/80 backdrop-blur-sm duration-(--duration-ui) fade-in-0 zoom-in-98">
                             <div className="flex flex-col items-center gap-3 text-center">
                                 <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
                                     <Upload className="size-6" />
@@ -810,7 +900,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                                 onPointerDown={side.onPointerDown}
                             />
                             {tabs}
-                            <div className="min-h-0 flex-1 overflow-y-auto">
+                            <div className="-mx-1 -mt-1 min-h-0 flex-1 overflow-y-auto px-1 pt-1">
                                 {usage}
                             </div>
                         </aside>
