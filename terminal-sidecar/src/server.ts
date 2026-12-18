@@ -1,47 +1,162 @@
-import { createServer as createHttpServer, type Server } from 'node:http';
+import { createServer as createHttpServer, type IncomingMessage, type Server } from 'node:http';
+import type { Duplex } from 'node:stream';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { AgentManager } from './agent.ts';
 import { handleAgent } from './agentSocket.ts';
-import { Network } from './network.ts';
+import { Network, type NetworkInput } from './network.ts';
+import type { PasswordGate } from './password.ts';
 import { PtyManager, type Listener } from './ptyManager.ts';
-import { createRpc } from './rpc.ts';
+import { rpcHandler, RpcError, runMethod, userMethods, type Methods, type Params } from './rpc.ts';
+import { SystemStats } from './stats.ts';
 import { validateToken, type TokenClaims } from './tokenValidator.ts';
+import { ProjectUsage } from './usage.ts';
+import { accountOf, listUsers, type Identity } from './users.ts';
+import { CLAIMS_HEADER, Workers } from './workers.ts';
 
-type Options = {
+type BrokerOptions = {
     host: string;
     port: number;
     secret: string;
-    manager: PtyManager;
-    agents?: AgentManager;
+    workers: Workers;
+    stats?: SystemStats;
     network?: Network;
+    accounts?: typeof accountOf;
+    listAccounts?: typeof listUsers;
 };
+
+const WRONG = 'Wrong username or password.';
 
 /** Whether the page that opens the socket is on the address it connects to. */
 function sameOrigin(origin = '', host = ''): boolean {
     return URL.canParse(origin) && new URL(origin).host === host.toLowerCase();
 }
 
-/** Serves shells to the app's own origin and answers signed requests from Laravel. */
-export function createServer({ host, port, secret, manager, agents = new AgentManager(), network = new Network() }: Options): Server {
-    const close = (cwd: string, container: string | null) => {
-        manager.closeIn(cwd, container);
-        agents.closeIn(cwd, container);
+/**
+ * The service on the server. It runs as an ordinary user and holds no rights over other accounts:
+ * every request of a user goes to the worker that the user runs under their own account.
+ */
+export function createServer({
+    host,
+    port,
+    secret,
+    workers,
+    stats = new SystemStats(),
+    network = new Network(),
+    accounts = accountOf,
+    listAccounts = listUsers,
+}: BrokerOptions): Server {
+    const identity = (name: unknown): Identity => {
+        const account = accounts(String(name ?? ''));
+
+        if (!account) {
+            throw new RpcError(401, 'Unknown account.');
+        }
+
+        return account;
     };
-    const server = createHttpServer(createRpc(secret, close, agents, undefined, undefined, network));
-    const sockets = new WebSocketServer({
-        server,
-        maxPayload: 1024 * 1024,
-        verifyClient: ({ req }: { req: { url?: string; headers: { origin?: string; host?: string } } }) =>
-            sameOrigin(req.headers.origin, req.headers.host) && claimsFrom(req.url, secret) !== null,
-    });
 
-    sockets.on('connection', (socket, request) => {
-        const claims = claimsFrom(request.url, secret)!;
+    const admin = (claims: TokenClaims) => {
+        if (!accounts(claims.user ?? '')?.admin) {
+            throw new RpcError(403, 'Only an admin can do this.');
+        }
+    };
 
-        claims.aud === 'agent' ? handleAgent(socket, claims, agents) : handle(socket, claims, manager);
+    const own: Record<string, { admin?: boolean; user?: boolean; run: (params: Params) => unknown }> = {
+        'auth.verify': {
+            run: async ({ username, password }) => {
+                const account = accounts(String(username ?? ''));
+
+                if (!account || !(await workers.call(account, 'auth.check', { password }))) {
+                    throw new RpcError(403, WRONG);
+                }
+
+                return { uid: account.uid, gid: account.gid, admin: account.admin };
+            },
+        },
+        'account.get': {
+            run: ({ username }) => {
+                const account = accounts(String(username ?? ''));
+
+                return account && { uid: account.uid, gid: account.gid, admin: account.admin };
+            },
+        },
+        'system.stats': { user: true, run: () => stats.current() },
+        'network.status': { admin: true, run: () => network.status() },
+        'network.apply': { admin: true, run: (params) => network.apply(params as unknown as NetworkInput) },
+        'users.list': {
+            admin: true,
+            run: () => listAccounts().map((user) => ({ name: user.name, uid: user.uid, admin: user.admin, ready: workers.ready(user) })),
+        },
+    };
+
+    const server = createHttpServer(
+        rpcHandler(async (request, method, params) => {
+            const claims = validateToken(request.headers.authorization?.replace(/^Bearer /, '') ?? '', secret, 'rpc');
+
+            if (!claims) {
+                throw new RpcError(401, 'Unauthorized.');
+            }
+
+            const handler = Object.hasOwn(own, method) ? own[method] : null;
+
+            if (handler?.admin) {
+                admin(claims);
+            }
+
+            if (handler) {
+                if (handler.user) {
+                    identity(claims.user);
+                }
+
+                return handler.run(params);
+            }
+
+            if (method.startsWith('auth.') || method.startsWith('account.')) {
+                throw new RpcError(404, 'Unknown method.');
+            }
+
+            return workers.call(identity(claims.user), method, params);
+        }),
+    );
+
+    server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+        const claims = claimsFrom(request.url, secret);
+        const user = claims?.user ? accounts(claims.user) : null;
+
+        if (!claims || !sameOrigin(request.headers.origin, request.headers.host) || !user) {
+            return void socket.end('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');
+        }
+
+        workers.upgrade(user, request, socket, head, claims);
     });
 
     server.listen(port, host);
+
+    return server;
+}
+
+/** The service of one user: it runs under that user's account and is reached only on its own socket. */
+export function createWorkerServer(shells: PtyManager, agents: AgentManager, gate: PasswordGate, usage = new ProjectUsage()): Server {
+    const methods: Methods = {
+        ...userMethods({ agents, shells, usage }),
+        'auth.check': async ({ password }) => gate.verify(password),
+    };
+    const server = createHttpServer(rpcHandler(async (_request, method, params) => runMethod(methods, method, params)));
+    const sockets = new WebSocketServer({ noServer: true, maxPayload: 1024 * 1024 });
+
+    server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
+        let claims: TokenClaims;
+
+        try {
+            claims = JSON.parse(Buffer.from(String(request.headers[CLAIMS_HEADER]), 'base64url').toString()) as TokenClaims;
+        } catch {
+            return void socket.destroy();
+        }
+
+        sockets.handleUpgrade(request, socket, head, (ws) =>
+            claims.aud === 'agent' ? handleAgent(ws, claims, agents) : handleShell(ws, claims, shells),
+        );
+    });
 
     return server;
 }
@@ -52,7 +167,7 @@ function claimsFrom(url: string | undefined, secret: string): TokenClaims | null
     return token ? (validateToken(token, secret, 'terminal') ?? validateToken(token, secret, 'agent')) : null;
 }
 
-function handle(socket: WebSocket, claims: TokenClaims, manager: PtyManager): void {
+function handleShell(socket: WebSocket, claims: TokenClaims, manager: PtyManager): void {
     const attached = new Map<string, Listener>();
 
     const send = (event: string, payload: object) => socket.send(JSON.stringify({ event, payload }));
@@ -64,7 +179,7 @@ function handle(socket: WebSocket, claims: TokenClaims, manager: PtyManager): vo
         try {
             const { event, payload } = JSON.parse(raw.toString());
             sessionId = String(payload.sessionId);
-            const key = JSON.stringify([claims.sub, claims.container ?? null, claims.cwd, sessionId]);
+            const key = JSON.stringify([claims.sub, claims.cwd, sessionId]);
 
             if (event === 'terminal:attach' && !attached.has(key)) {
                 const listener: Listener = {

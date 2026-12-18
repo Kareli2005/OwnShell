@@ -1,8 +1,11 @@
 <?php
 
 use App\Http\Middleware\EnforceAccessRules;
+use App\Http\Middleware\EnsureAccount;
+use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\RequireAdminTwoFactor;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
@@ -20,8 +23,11 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $middleware->trimStrings(except: ['content', 'data']);
 
+        $middleware->alias(['admin' => EnsureAdmin::class, 'two-factor' => RequireAdminTwoFactor::class]);
+
         $middleware->web(append: [
             EnforceAccessRules::class,
+            EnsureAccount::class,
             HandleAppearance::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,

@@ -93,6 +93,10 @@ docker compose up -d --build
 [ -d public/build ] || docker compose exec -T -u dev app npm run build
 sh scripts/install-server-terminal.sh
 
+runuser -u "$SUDO_USER" -- env XDG_RUNTIME_DIR="/run/user/$(id -u "$SUDO_USER")" sh scripts/join.sh \
+  || echo "Start your own worker later, as yourself and without sudo: sh scripts/join.sh"
+docker compose exec -T -u dev app php artisan ownshell:setup-code --if-needed
+
 if [ -n "$domain" ]; then
   docker compose -f "$shared/compose.yaml" up -d
   docker compose -f "$shared/compose.yaml" exec -T nginx nginx -s reload
@@ -101,5 +105,5 @@ fi
 if [ "$(value OWNSHELL_BIND)" = 0.0.0.0 ]; then
   address=$(ip -4 route get 1.1.1.1 | sed -n 's/.* src \([0-9.]*\).*/\1/p')
   echo "OwnShell is running at http://${address:-SERVER-IP}:$(value OWNSHELL_PORT)"
-  echo "If the server is behind NAT, use its public IP. Register the owner account right away."
+  echo "If the server is behind NAT, use its public IP. Sign in right away to set OwnShell up."
 fi

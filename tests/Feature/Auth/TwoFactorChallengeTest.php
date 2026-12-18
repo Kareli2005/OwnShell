@@ -20,7 +20,8 @@ test('two factor challenge can be rendered', function () {
         'confirmPassword' => true,
     ]);
 
-    User::factory()->withTwoFactor()->create(['username' => 'admin']);
+    User::factory()->create(['username' => 'admin', 'uid' => 2000]);
+    fakeServer(['admin' => 'password']);
 
     $this->post(route('login'), [
         'username' => 'admin',

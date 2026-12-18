@@ -1,5 +1,5 @@
 import { constants } from 'node:fs';
-import { access, lstat, mkdir, readdir, realpath, rename, rm, rmdir, stat } from 'node:fs/promises';
+import { access, lstat, mkdir, readdir, realpath, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 export const UPLOADS = 'uploads';
@@ -129,9 +129,4 @@ export async function purgeable(folder: string): Promise<{ name: string; path: s
     }
 
     return found;
-}
-
-/** Remove a folder only when nothing is left in it. */
-export async function removeIfEmpty(folder: string): Promise<void> {
-    await rmdir(folder).catch(() => {});
 }

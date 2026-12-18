@@ -5,7 +5,6 @@ namespace App\Http\Controllers;
 use App\Exceptions\AgentException;
 use App\Models\Environment;
 use App\Services\CodingAgent;
-use App\Services\Environments;
 use App\Services\Projects;
 use App\Services\TerminalTokenService;
 use Illuminate\Http\JsonResponse;
@@ -96,19 +95,11 @@ class AgentController extends Controller
         ]);
     }
 
-    public function token(Request $request, Environment $environment, string $project, Environments $environments, TerminalTokenService $tokens): JsonResponse
+    public function token(Request $request, Environment $environment, string $project, TerminalTokenService $tokens): JsonResponse
     {
         $this->check($environment, $project);
 
-        try {
-            abort_unless($environments->state($environment) === 'running', 409, 'This environment is not running. Start it on the Environments page.');
-        } catch (AgentException $exception) {
-            abort(503, $exception->getMessage());
-        }
-
-        return response()->json([
-            'result' => $tokens->agent((int) $request->user()->id, $environment->path($project), $environment->container),
-        ]);
+        return response()->json(['result' => $tokens->agent($request->user(), $environment->path($project))]);
     }
 
     private function check(Environment $environment, string $project): void

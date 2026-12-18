@@ -3,116 +3,81 @@
 use App\Models\Environment;
 use App\Models\User;
 use App\Services\Settings;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
 
 beforeEach(function () {
     app(Settings::class)->put('feature_confirm_delete', '0');
     config(['ownshell.terminal.signing_secret' => str_repeat('s', 32)]);
-    $this->actingAs(User::factory()->create());
+    $this->actingAs(User::factory()->create(['username' => 'admin']));
 });
 
-function dockerEnvironment(string $name = 'Node'): Environment
+function folderEnvironment(string $name = 'Work', string $folder = '/srv/work'): Environment
 {
-    return Environment::query()->create([
-        'name' => $name, 'type' => 'docker', 'image' => 'node:22', 'folder' => '/srv/node', 'container' => 'ownshell-env-'.strtolower($name),
-    ]);
+    return Environment::query()->create(['name' => $name, 'folder' => $folder]);
 }
 
-test('a new install has only the server environment', function () {
-    fakeAgent(['containers.list' => []]);
+test('a new install has one environment for the server', function () {
+    fakeServer(results: ['projects.list' => []]);
 
     $this->get(route('environments.index'))->assertInertia(fn (Assert $page) => $page
         ->has('environments', 1)
-        ->where('environments.0.type', 'server')
-        ->where('environments.0.state', 'running'));
+        ->where('environments.0.name', 'This server')
+        ->missing('environments.0.type'));
 });
 
-test('the status comes from docker', function () {
-    dockerEnvironment();
-    dockerEnvironment('Gone');
-    fakeAgent(['containers.list' => ['ownshell-env-node' => ['state' => 'exited', 'detail' => '']]]);
+test('an environment is a folder that the signed-in account prepared', function () {
+    fakeServer(results: ['folders.prepare' => '/home/me/work']);
 
-    $this->get(route('environments.index'))->assertInertia(fn (Assert $page) => $page
-        ->where('environments.1.state', 'exited')
-        ->where('environments.2.state', 'missing'));
-});
+    $this->post(route('environments.store'), ['name' => 'Work', 'folder' => '/home/me/work'])->assertSessionHasNoErrors();
 
-test('a stopped service is shown', function () {
-    Http::fake(['*' => Http::failedConnection()]);
-
-    $this->get(route('environments.index'))->assertInertia(fn (Assert $page) => $page
-        ->where('environments.0.state', 'unreachable'));
-});
-
-test('a docker environment can be created', function () {
-    fakeAgent(['folders.prepare' => '/home/me/ownshell/node']);
-
-    $this->post(route('environments.store'), ['name' => 'Node', 'image' => 'node:22'])->assertSessionHasNoErrors();
-
-    $environment = Environment::firstWhere('name', 'Node');
-
-    expect($environment->folder)->toBe('/home/me/ownshell/node');
-    Http::assertSent(fn ($request) => $request['method'] === 'containers.create' && $request['params']['name'] === $environment->container);
+    expect(Environment::firstWhere('name', 'Work')->folder)->toBe('/home/me/work');
+    Http::assertSent(fn ($request) => $request['method'] === 'folders.prepare'
+        && $request['params'] === ['folder' => '/home/me/work']
+        && (json_decode(base64_decode(strtr(explode('.', str_replace('Bearer ', '', $request->header('Authorization')[0]))[0], '-_', '+/')), true)['user'] ?? null) === 'admin');
 });
 
 test('nothing is saved when the service refuses', function () {
-    Http::fake(['*' => Http::response(['message' => 'No.'], 422)]);
+    Http::swap(new Factory);
+    Http::fake(function ($request) {
+        return $request['method'] === 'account.get'
+            ? Http::response(['result' => ['uid' => auth()->user()->uid, 'gid' => 1, 'admin' => true]])
+            : Http::response(['message' => 'This folder can not be created or written to.'], 422);
+    });
 
-    $this->post(route('environments.store'), ['name' => 'Node', 'image' => 'node:22', 'folder' => '/x'])->assertSessionHasErrors('folder');
+    $this->post(route('environments.store'), ['name' => 'Work', 'folder' => '/x'])->assertSessionHasErrors('folder');
 
     expect(Environment::count())->toBe(1);
 });
 
-test('images can not be options', function () {
-    $this->post(route('environments.store'), ['name' => 'Node', 'image' => '--privileged'])->assertSessionHasErrors('image');
+test('folders must be full paths and names unique', function () {
+    fakeServer(results: ['folders.prepare' => '/srv/work']);
+
+    $this->post(route('environments.store'), ['name' => 'Work', 'folder' => 'relative'])->assertSessionHasErrors('folder');
+    $this->post(route('environments.store'), ['name' => 'This server', 'folder' => '/srv/work'])->assertSessionHasErrors('name');
 });
 
-test('only a new folder replaces the container', function () {
-    $environment = dockerEnvironment();
-    fakeAgent(['folders.prepare' => '/srv/node']);
+test('an environment can be renamed and moved', function () {
+    $environment = folderEnvironment();
+    fakeServer(results: ['folders.prepare' => '/srv/new']);
 
-    $this->put(route('environments.update', $environment), ['name' => 'Renamed', 'folder' => '/srv/node'])->assertSessionHasNoErrors();
+    $this->put(route('environments.update', $environment), ['name' => 'Renamed', 'folder' => '/srv/new'])->assertSessionHasNoErrors();
 
-    expect($environment->fresh()->name)->toBe('Renamed');
-    Http::assertNotSent(fn ($request) => $request['method'] === 'containers.remove');
-
-    $environment->forceFill(['folder' => '/srv/old'])->save();
-    $this->put(route('environments.update', $environment), ['name' => 'Renamed', 'folder' => '/srv/node']);
-
-    Http::assertSent(fn ($request) => $request['method'] === 'containers.remove');
+    expect($environment->fresh())->name->toBe('Renamed')->folder->toBe('/srv/new');
 });
 
-test('bulk actions skip the server and recreate missing containers', function () {
-    dockerEnvironment();
-    dockerEnvironment('Gone');
-    fakeAgent(['containers.list' => ['ownshell-env-node' => ['state' => 'exited', 'detail' => '']]]);
+test('an environment can be deleted and its shells close', function () {
+    fakeServer(results: ['folders.prepare' => '/srv/work']);
 
-    $this->post(route('environments.bulk'), ['action' => 'start', 'ids' => Environment::pluck('id')->all()])->assertSessionHasNoErrors();
-
-    Http::assertSent(fn ($request) => $request['method'] === 'containers.start' && $request['params']['names'] === ['ownshell-env-node']);
-    Http::assertSent(fn ($request) => $request['method'] === 'containers.create' && $request['params']['name'] === 'ownshell-env-gone');
-
-    $this->post(route('environments.bulk'), ['action' => 'stop', 'ids' => [1]])->assertSessionHasErrors('action');
-});
-
-test('the server environment can be deleted and added back', function () {
-    fakeAgent(['folders.prepare' => '/srv/work']);
-    $add = ['type' => 'server', 'name' => 'This server', 'folder' => '/srv/work'];
-
-    $this->post(route('environments.store'), [...$add, 'name' => 'Second'])->assertForbidden();
     $this->delete(route('environments.destroy', 1))->assertSessionHasNoErrors();
 
     Http::assertSent(fn ($request) => $request['method'] === 'shells.close');
     expect(Environment::count())->toBe(0);
-
-    $this->post(route('environments.store'), $add)->assertSessionHasNoErrors();
-
-    expect(Environment::sole()->type)->toBe('server');
 });
 
 test('server folders can be browsed', function () {
-    fakeAgent(['folders.list' => ['path' => '/srv', 'folders' => ['work']]]);
+    fakeServer(results: ['folders.list' => ['path' => '/srv', 'folders' => ['work']]]);
 
     $this->getJson(route('folders.index', ['path' => '/srv']))->assertOk()->assertJsonPath('folders.0', 'work');
     $this->getJson(route('folders.index', ['path' => 'srv']))->assertUnprocessable();
@@ -122,19 +87,19 @@ test('server folders can be browsed', function () {
 });
 
 test('deleting an environment erases its projects', function () {
-    fakeAgent(['projects.list' => [['name' => 'demo']], 'containers.list' => []]);
-    $environment = dockerEnvironment();
+    fakeServer(results: ['projects.list' => [['name' => 'demo']]]);
+    $environment = folderEnvironment();
 
     $this->get(route('environments.index'))->assertInertia(fn (Assert $page) => $page->where('environments.1.projects', ['demo']));
     $this->delete(route('environments.destroy', $environment))->assertSessionHasNoErrors();
 
-    Http::assertSent(fn ($request) => $request['method'] === 'projects.purge' && $request['params']['folder'] === '/srv/node');
+    Http::assertSent(fn ($request) => $request['method'] === 'projects.purge' && $request['params']['folder'] === '/srv/work');
 });
 
 test('a shared projects folder is not erased', function () {
-    fakeAgent([]);
-    $environment = dockerEnvironment();
-    dockerEnvironment('Twin');
+    fakeServer();
+    $environment = folderEnvironment();
+    folderEnvironment('Twin');
 
     $this->delete(route('environments.destroy', $environment))->assertSessionHasNoErrors();
 

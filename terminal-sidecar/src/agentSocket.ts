@@ -7,7 +7,7 @@ export function handleAgent(socket: WebSocket, claims: TokenClaims, manager: Age
     const attached = new Map<string, { chat: Chat; listener: ChatListener }>();
     const send = (event: string, payload: object) => socket.send(JSON.stringify({ event, payload }));
     const heartbeat = setInterval(() => socket.ping(), 30_000);
-    const keyOf = (chatId: string) => JSON.stringify([claims.sub, claims.container ?? null, claims.cwd, chatId]);
+    const keyOf = (chatId: string) => JSON.stringify([claims.sub, claims.cwd, chatId]);
 
     socket.on('message', (raw) => {
         let chatId = '';

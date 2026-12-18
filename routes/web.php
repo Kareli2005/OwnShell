@@ -9,30 +9,25 @@ use App\Http\Controllers\GitController;
 use App\Http\Controllers\IdeController;
 use App\Http\Controllers\LocationController;
 use App\Http\Controllers\ProjectController;
-use App\Http\Controllers\RegistrationController;
 use App\Http\Controllers\TerminalTokenController;
 use Illuminate\Support\Facades\Route;
 
 Route::redirect('/', '/dashboard')->name('home');
-
-Route::middleware('guest')->group(function () {
-    Route::get('register', [RegistrationController::class, 'show'])->name('register');
-    Route::post('register', [RegistrationController::class, 'store'])->middleware('throttle:6,1')->name('register.store');
-});
 
 Route::middleware('auth')->group(function () {
     Route::get('location', [LocationController::class, 'show'])->name('location.show');
     Route::post('location', [LocationController::class, 'store'])->middleware('throttle:10,1')->name('location.store');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'two-factor'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::inertia('docs', 'docs')->name('docs');
-    Route::get('environments', [EnvironmentController::class, 'index'])->name('environments.index');
-    Route::post('environments', [EnvironmentController::class, 'store'])->name('environments.store');
-    Route::post('environments/bulk', [EnvironmentController::class, 'bulk'])->name('environments.bulk');
-    Route::put('environments/{environment}', [EnvironmentController::class, 'update'])->name('environments.update');
-    Route::delete('environments/{environment}', [EnvironmentController::class, 'destroy'])->name('environments.destroy');
+    Route::middleware('admin')->group(function () {
+        Route::get('environments', [EnvironmentController::class, 'index'])->name('environments.index');
+        Route::post('environments', [EnvironmentController::class, 'store'])->name('environments.store');
+        Route::put('environments/{environment}', [EnvironmentController::class, 'update'])->name('environments.update');
+        Route::delete('environments/{environment}', [EnvironmentController::class, 'destroy'])->name('environments.destroy');
+    });
     Route::get('api/folders', [FolderController::class, 'index'])->name('folders.index');
     Route::get('projects', [ProjectController::class, 'index'])->name('projects.index');
     Route::post('projects', [ProjectController::class, 'store'])->name('projects.store');

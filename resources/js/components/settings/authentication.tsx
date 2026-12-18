@@ -5,7 +5,7 @@ import type { AccessProps } from '@/components/settings/access';
 
 export type AuthenticationProps = {
     twoFactor: TwoFactorProps;
-    access: AccessProps;
+    access: AccessProps | null;
 };
 
 export default function Authentication({
@@ -15,7 +15,7 @@ export default function Authentication({
     return (
         <>
             <ManageTwoFactor {...twoFactor} />
-            <Access {...access} />
+            {access && <Access {...access} />}
         </>
     );
 }

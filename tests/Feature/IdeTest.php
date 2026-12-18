@@ -15,7 +15,7 @@ test('guests can not open the ide or its files', function () {
     $this->get(route('ide', [1, 'demo']))->assertRedirect(route('login'));
     $this->getJson(route('ide.files.index', [1, 'demo']))->assertUnauthorized();
 
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($request) => ! in_array($request['method'], ['account.get'], true));
 });
 
 test('the ide opens for an existing project only', function () {
@@ -37,7 +37,7 @@ test('deleting a file needs the typed confirmation', function () {
     $this->actingAs(User::factory()->create());
 
     $this->deleteJson(route('ide.files.destroy', [1, 'demo']), ['path' => 'src/a.js'])->assertUnprocessable();
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($request) => ! in_array($request['method'], ['account.get'], true));
 
     $this->deleteJson(route('ide.files.destroy', [1, 'demo']), ['path' => 'src/a.js', 'confirmation' => 'delete-a.js'])->assertOk();
 });
@@ -53,7 +53,7 @@ test('a file can be uploaded', function () {
 test('guests can not use git', function () {
     $this->getJson(route('ide.git.status', [1, 'demo']))->assertUnauthorized();
 
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($request) => ! in_array($request['method'], ['account.get'], true));
 });
 
 test('git actions are passed on to the server', function () {
