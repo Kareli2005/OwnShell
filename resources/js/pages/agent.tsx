@@ -1,41 +1,44 @@
-import { Head, router } from '@inertiajs/react';
+import { Head, router } from "@inertiajs/react";
 import {
     ArrowDown,
     Code,
+    Files,
     Gauge,
     Menu,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
     RefreshCw,
-} from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { SentFiles } from '@/components/agent/attachments';
-import ChatList from '@/components/agent/chat-list';
-import Composer from '@/components/agent/composer';
-import CopyButton from '@/components/agent/copy-button';
-import Markdown from '@/components/agent/markdown';
-import { modelName } from '@/components/agent/model-menu';
-import PermissionCard from '@/components/agent/permission-card';
-import Steps from '@/components/agent/steps';
-import type { Item, Session } from '@/components/agent/types';
-import UsagePanel from '@/components/agent/usage-panel';
-import { useAgent } from '@/components/agent/use-agent';
-import { useAttachments } from '@/components/agent/use-attachments';
-import { useLayout } from '@/hooks/use-layout';
-import SideRail from '@/components/side-rail';
-import SlidePanel from '@/components/slide-panel';
-import AppLogo from '@/components/app-logo';
-import AppLogoIcon from '@/components/app-logo-icon';
-import { Button } from '@/components/ui/button';
-import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
-import { Spinner } from '@/components/ui/spinner';
-import { api } from '@/lib/api';
-import { uuid } from '@/lib/browser';
-import { cn } from '@/lib/utils';
-import { dashboard, ide } from '@/routes';
-import { sessions as sessionsRoute } from '@/routes/agent';
-import { show } from '@/routes/projects';
+} from "lucide-react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { SentFiles } from "@/components/agent/attachments";
+import { changedFiles } from "@/components/agent/changed-files";
+import ChatList from "@/components/agent/chat-list";
+import Composer from "@/components/agent/composer";
+import CopyButton from "@/components/agent/copy-button";
+import FilesPanel from "@/components/agent/files-panel";
+import Markdown from "@/components/agent/markdown";
+import { modelName } from "@/components/agent/model-menu";
+import PermissionCard from "@/components/agent/permission-card";
+import Steps from "@/components/agent/steps";
+import type { Item, Session } from "@/components/agent/types";
+import UsagePanel from "@/components/agent/usage-panel";
+import { useAgent } from "@/components/agent/use-agent";
+import { useAttachments } from "@/components/agent/use-attachments";
+import { useLayout } from "@/hooks/use-layout";
+import SideRail from "@/components/side-rail";
+import SlidePanel from "@/components/slide-panel";
+import AppLogo from "@/components/app-logo";
+import AppLogoIcon from "@/components/app-logo-icon";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { Spinner } from "@/components/ui/spinner";
+import { api } from "@/lib/api";
+import { uuid } from "@/lib/browser";
+import { cn } from "@/lib/utils";
+import { dashboard, ide } from "@/routes";
+import { sessions as sessionsRoute } from "@/routes/agent";
+import { show } from "@/routes/projects";
 
 type Props = {
     projectName: string;
@@ -45,22 +48,22 @@ type Props = {
 
 const suggestions: [string, string][] = [
     [
-        'Explain this project',
-        'Explain what this project does and how it is organised.',
+        "Explain this project",
+        "Explain what this project does and how it is organised.",
     ],
     [
-        'Find a bug',
-        'Look for a likely bug in this project and explain it before changing anything.',
+        "Find a bug",
+        "Look for a likely bug in this project and explain it before changing anything.",
     ],
     [
-        'Write tests',
-        'Find important code here without tests and write tests for it.',
+        "Write tests",
+        "Find important code here without tests and write tests for it.",
     ],
-    ['Review my changes', 'Review the uncommitted changes in this project.'],
+    ["Review my changes", "Review the uncommitted changes in this project."],
 ];
 
 const chatInUrl = () =>
-    new URLSearchParams(window.location.search).get('chat') ?? uuid();
+    new URLSearchParams(window.location.search).get("chat") ?? uuid();
 
 /** Put tool calls that follow each other together, leaving out answered requests. */
 function toRows(items: Item[]): Item[][] {
@@ -68,12 +71,12 @@ function toRows(items: Item[]): Item[][] {
 
     items
         .filter(
-            ({ kind, status }) => kind !== 'permission' || status === 'pending',
+            ({ kind, status }) => kind !== "permission" || status === "pending",
         )
         .forEach((item) => {
             const last = rows.at(-1);
 
-            if (item.kind === 'tool' && last?.[0].kind === 'tool') {
+            if (item.kind === "tool" && last?.[0].kind === "tool") {
                 last.push(item);
             } else {
                 rows.push([item]);
@@ -86,15 +89,16 @@ function toRows(items: Item[]): Item[][] {
 export default function Agent({ projectName: name, environment, path }: Props) {
     const project: [number, string] = [environment.id, name];
     const [chatId, setChatId] = useState(chatInUrl);
-    const [text, setText] = useState('');
+    const [text, setText] = useState("");
     const [history, setHistory] = useState<Session[]>([]);
     const { layout, docked } = useLayout();
-    const phone = layout === 'phone';
-    const desktop = layout === 'desktop';
+    const phone = layout === "phone";
+    const desktop = layout === "desktop";
     const wide = () => desktop && window.innerWidth >= 1280;
     const [sidebar, setSidebar] = useState(docked);
     const [details, setDetails] = useState(wide);
     const [shape, setShape] = useState({ layout, docked });
+    const [panel, setPanel] = useState<"usage" | "files">("usage");
     const [away, setAway] = useState(false);
     const chat = useAgent(project, chatId);
     const files = useAttachments(project, chatId);
@@ -102,7 +106,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const scroller = useRef<HTMLDivElement>(null);
     const follow = useRef(true);
     const rows = toRows(chat.items);
-    const waiting = chat.items.some(({ status }) => status === 'pending');
+    const changed = changedFiles(chat.items, path);
+    const waiting = chat.items.some(({ status }) => status === "pending");
     const title = history.find(({ id }) => id === chatId)?.title;
 
     if (shape.layout !== layout || shape.docked !== docked) {
@@ -137,7 +142,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     useEffect(() => {
         const url = new URL(window.location.href);
-        url.searchParams.set('chat', chatId);
+        url.searchParams.set("chat", chatId);
         router.replace({
             url: url.pathname + url.search,
             preserveState: true,
@@ -187,7 +192,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     const row = ([item, ...rest]: Item[], last: boolean) => {
         switch (item.kind) {
-            case 'user':
+            case "user":
                 return (
                     <div className="flex flex-col items-end gap-2 pt-4">
                         {item.files && (
@@ -204,17 +209,17 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         )}
                     </div>
                 );
-            case 'text':
+            case "text":
                 return (
                     <div className="group/reply">
-                        <Markdown text={item.text ?? ''} />
+                        <Markdown text={item.text ?? ""} />
                         <CopyButton
-                            text={() => item.text ?? ''}
+                            text={() => item.text ?? ""}
                             className="mt-1 -ml-1.5 opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
                         />
                     </div>
                 );
-            case 'tool':
+            case "tool":
                 return (
                     <Steps
                         items={[item, ...rest]}
@@ -222,7 +227,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         running={chat.running && last}
                     />
                 );
-            case 'permission':
+            case "permission":
                 return (
                     <PermissionCard
                         item={item}
@@ -230,13 +235,13 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         onAnswer={(answer) => chat.answer(item.id, answer)}
                     />
                 );
-            case 'model':
+            case "model":
                 return (
                     <p className="flex items-center gap-3 text-xs text-muted-foreground before:h-px before:flex-1 before:bg-border after:h-px after:flex-1 after:bg-border">
                         <span className="flex items-center gap-1.5">
                             <RefreshCw className="size-3" />
-                            Model changed to{' '}
-                            {modelName(chat.models, item.text ?? '')}
+                            Model changed to{" "}
+                            {modelName(chat.models, item.text ?? "")}
                         </span>
                     </p>
                 );
@@ -244,10 +249,10 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 return (
                     <p
                         className={cn(
-                            'text-sm',
+                            "text-sm",
                             item.error
-                                ? 'text-destructive-foreground'
-                                : 'text-muted-foreground',
+                                ? "text-destructive-foreground"
+                                : "text-muted-foreground",
                         )}
                     >
                         {item.text}
@@ -256,7 +261,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         }
     };
 
-    const lastRow = rows.findLastIndex(([{ kind }]) => kind !== 'permission');
+    const lastRow = rows.findLastIndex(([{ kind }]) => kind !== "permission");
 
     const context = chat.usage?.context;
     const chosen = chat.models.find(({ value }) => value === chat.model);
@@ -264,7 +269,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         ? modelName(chat.models, chosen.resolved)
         : chat.answering
           ? modelName(chat.models, chat.answering)
-          : '';
+          : "";
     const tightest = Math.max(
         0,
         ...(chat.usage?.limits ?? []).map(({ percent }) => percent),
@@ -272,11 +277,11 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     const usageSummary = [
         model,
-        context ? `Context ${Math.round(context.percent)}%` : 'Usage',
+        context ? `Context ${Math.round(context.percent)}%` : "Usage",
         tightest > 0 && `Plan ${Math.round(tightest)}%`,
     ]
         .filter(Boolean)
-        .join(' · ');
+        .join(" · ");
 
     const chats = (
         <aside className="flex h-full min-h-0 flex-col border-r bg-sidebar">
@@ -315,9 +320,49 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         </aside>
     );
 
-    const usage = (
-        <UsagePanel usage={chat.usage} ready={chat.ready} model={model} />
+    const toggle = (next: "usage" | "files") => {
+        if (details && panel === next) {
+            setDetails(false);
+        } else {
+            setPanel(next);
+            setDetails(true);
+        }
+    };
+
+    const tabs = (
+        <div
+            className="mb-3 flex gap-1 rounded-lg bg-muted p-1 text-sm"
+            role="tablist"
+        >
+            {(["usage", "files"] as const).map((tab) => (
+                <button
+                    key={tab}
+                    type="button"
+                    role="tab"
+                    aria-selected={panel === tab}
+                    onClick={() => setPanel(tab)}
+                    className={cn(
+                        "flex-1 rounded-md px-2 py-1 capitalize pointer-coarse:py-2",
+                        panel === tab && "bg-background shadow-sm",
+                    )}
+                >
+                    {tab}
+                    {tab === "files" && changed.length > 0 && (
+                        <span className="ml-1 text-xs text-muted-foreground">
+                            {changed.length}
+                        </span>
+                    )}
+                </button>
+            ))}
+        </div>
     );
+
+    const usage =
+        panel === "files" ? (
+            <FilesPanel project={project} files={changed} />
+        ) : (
+            <UsagePanel usage={chat.usage} ready={chat.ready} model={model} />
+        );
 
     return (
         <div className="flex h-dvh flex-col overflow-hidden">
@@ -325,8 +370,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
             <header
                 className={cn(
-                    'flex items-center gap-3 border-b px-3 py-2 text-sm',
-                    phone && 'gap-1 px-1.5 py-1',
+                    "flex items-center gap-3 border-b px-3 py-2 text-sm",
+                    phone && "gap-1 px-1.5 py-1",
                 )}
             >
                 {phone && (
@@ -383,11 +428,28 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 )}
                 <Button
                     size="sm"
-                    variant={details ? 'secondary' : 'outline'}
+                    variant={
+                        details && panel === "files" ? "secondary" : "outline"
+                    }
                     className="pointer-coarse:h-10"
-                    aria-pressed={details}
+                    aria-pressed={details && panel === "files"}
+                    aria-label="Files"
+                    onClick={() => toggle("files")}
+                >
+                    <Files />
+                    {changed.length > 0 && (
+                        <span className="tabular-nums">{changed.length}</span>
+                    )}
+                </Button>
+                <Button
+                    size="sm"
+                    variant={
+                        details && panel === "usage" ? "secondary" : "outline"
+                    }
+                    className="pointer-coarse:h-10"
+                    aria-pressed={details && panel === "usage"}
                     aria-label="Usage"
-                    onClick={() => setDetails(!details)}
+                    onClick={() => toggle("usage")}
                 >
                     <Gauge />
                     {!phone ? (
@@ -423,7 +485,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     <SlidePanel
                         open={sidebar}
                         side="left"
-                        size={desktop ? '16rem' : '18rem'}
+                        size={desktop ? "16rem" : "18rem"}
                         keep
                     >
                         {chats}
@@ -445,12 +507,12 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         actions={[
                             {
                                 icon: PanelLeftOpen,
-                                label: 'Show the chats',
+                                label: "Show the chats",
                                 onClick: () => setSidebar(true),
                             },
                             {
                                 icon: Plus,
-                                label: 'New chat',
+                                label: "New chat",
                                 onClick: () => open(uuid()),
                             },
                         ]}
@@ -460,7 +522,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 <main
                     className="relative flex min-w-0 flex-1 flex-col"
                     onDragOver={(event) => {
-                        if (event.dataTransfer.types.includes('Files')) {
+                        if (event.dataTransfer.types.includes("Files")) {
                             event.preventDefault();
                             setDropping(true);
                         }
@@ -471,7 +533,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         }
                     }}
                     onDrop={(event) => {
-                        if (event.dataTransfer.types.includes('Files')) {
+                        if (event.dataTransfer.types.includes("Files")) {
                             event.preventDefault();
                             setDropping(false);
                             files.add([...event.dataTransfer.files]);
@@ -486,8 +548,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     {rows.length === 0 ? (
                         <div
                             className={cn(
-                                'flex min-h-0 flex-1 animate-in flex-col items-center gap-6 overflow-y-auto px-4 fade-in-0',
-                                phone ? 'gap-3 px-2 pb-2' : 'pb-28',
+                                "flex min-h-0 flex-1 animate-in flex-col items-center gap-6 overflow-y-auto px-4 fade-in-0",
+                                phone ? "gap-3 px-2 pb-2" : "pb-28",
                             )}
                         >
                             <div className="mt-auto flex flex-col items-center gap-4 text-center">
@@ -499,10 +561,10 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             {!phone && composer}
                             <div
                                 className={cn(
-                                    'flex max-w-3xl flex-wrap justify-center gap-2',
+                                    "flex max-w-3xl flex-wrap justify-center gap-2",
                                     phone
-                                        ? 'mt-auto grid w-full grid-cols-2'
-                                        : 'mb-auto',
+                                        ? "mt-auto grid w-full grid-cols-2"
+                                        : "mb-auto",
                                 )}
                             >
                                 {suggestions.map(([label, prompt]) => (
@@ -524,8 +586,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             <div
                                 ref={scroller}
                                 className={cn(
-                                    'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4',
-                                    phone && 'px-3',
+                                    "min-h-0 flex-1 overflow-y-auto overscroll-contain px-4",
+                                    phone && "px-3",
                                 )}
                                 onScroll={({ currentTarget: box }) => {
                                     follow.current =
@@ -558,8 +620,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             </div>
                             <div
                                 className={cn(
-                                    'relative px-4 pb-4',
-                                    phone && 'px-2 pb-2',
+                                    "relative px-4 pb-4",
+                                    phone && "px-2 pb-2",
                                 )}
                             >
                                 <Button
@@ -567,8 +629,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                                     variant="outline"
                                     inert={!away}
                                     className={cn(
-                                        'absolute -top-12 left-1/2 size-8 -translate-x-1/2 transition-[opacity,translate] pointer-coarse:size-10',
-                                        !away && 'translate-y-2 opacity-0',
+                                        "absolute -top-12 left-1/2 size-8 -translate-x-1/2 transition-[opacity,translate] pointer-coarse:size-10",
+                                        !away && "translate-y-2 opacity-0",
                                     )}
                                     aria-label="Go to the latest message"
                                     onClick={toBottom}
@@ -588,8 +650,11 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         size="18rem"
                         className="max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10"
                     >
-                        <aside className="h-full overflow-y-auto border-l bg-background p-3">
-                            {usage}
+                        <aside className="flex h-full flex-col border-l bg-background p-3">
+                            {tabs}
+                            <div className="min-h-0 flex-1 overflow-y-auto">
+                                {usage}
+                            </div>
                         </aside>
                     </SlidePanel>
                 )}
@@ -598,16 +663,21 @@ export default function Agent({ projectName: name, environment, path }: Props) {
             {!desktop && (
                 <Sheet open={details} onOpenChange={setDetails}>
                     <SheetContent
-                        side={phone ? 'bottom' : 'right'}
+                        side={phone ? "bottom" : "right"}
                         className={cn(
-                            'gap-0',
-                            phone ? 'max-h-[80dvh] rounded-t-2xl' : 'w-80',
+                            "gap-0",
+                            phone ? "max-h-[80dvh] rounded-t-2xl" : "w-80",
                         )}
                         aria-describedby={undefined}
                     >
-                        <SheetTitle className="p-4 pb-1">Usage</SheetTitle>
-                        <div className="min-h-0 overflow-y-auto overscroll-contain p-3">
-                            {usage}
+                        <SheetTitle className="p-4 pb-1">
+                            {panel === "files" ? "Files" : "Usage"}
+                        </SheetTitle>
+                        <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
+                            {tabs}
+                            <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+                                {usage}
+                            </div>
                         </div>
                     </SheetContent>
                 </Sheet>
