@@ -1,10 +1,10 @@
-import { File, Folder, Search } from "lucide-react";
-import { useEffect, useState } from "react";
-import { FilePreview } from "@/components/agent/files-panel";
-import FileTree from "@/components/ide/file-tree";
-import { Input } from "@/components/ui/input";
-import { api } from "@/lib/api";
-import { all } from "@/routes/ide/files";
+import { File, Folder, Search } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { FilePreview } from '@/components/agent/files-panel';
+import FileTree from '@/components/ide/file-tree';
+import { Input } from '@/components/ui/input';
+import { api } from '@/lib/api';
+import { all } from '@/routes/ide/files';
 
 const SHOWN = 50;
 
@@ -26,7 +26,7 @@ export default function ProjectFiles({
     onRefresh,
 }: Props) {
     const [picked, setPicked] = useState<string>();
-    const [query, setQuery] = useState("");
+    const [query, setQuery] = useState('');
     const [paths, setPaths] = useState<string[]>([]);
     const [environment, name] = project;
 
@@ -38,10 +38,10 @@ export default function ProjectFiles({
     const folders = new Set<string>();
 
     for (const path of paths) {
-        const parts = path.split("/");
+        const parts = path.split('/');
 
         for (let i = 1; i < parts.length; i++) {
-            folders.add(parts.slice(0, i).join("/"));
+            folders.add(parts.slice(0, i).join('/'));
         }
     }
 
@@ -67,7 +67,7 @@ export default function ProjectFiles({
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Search files and folders"
                     aria-label="Search files and folders"
-                    className="pl-8"
+                    className="pl-8 focus-visible:ring-2 focus-visible:ring-inset"
                 />
             </div>
             <div className="max-h-72 min-h-32 shrink-0 overflow-auto rounded-lg border">

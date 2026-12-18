@@ -6,27 +6,27 @@ import {
     SelectLabel,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select";
-import { agent, ide } from "@/routes";
+} from '@/components/ui/select';
+import { agent, ide } from '@/routes';
 
 export type ProjectGroup = { id: number; name: string; projects: string[] };
 
 type Props = {
     project: [number, string];
     groups?: ProjectGroup[];
-    mode: "ide" | "agent";
+    mode: 'ide' | 'agent';
 };
 
 /** Switch to another project while staying in the current mode. */
 export default function ProjectSwitcher({ project, groups, mode }: Props) {
     const [environment, name] = project;
-    const route = mode === "ide" ? ide : agent;
+    const route = mode === 'ide' ? ide : agent;
     const current = `${environment}/${name}`;
 
     function change(value: string) {
-        const [id, ...rest] = value.split("/");
+        const [id, ...rest] = value.split('/');
 
-        window.location.href = route([Number(id), rest.join("/")]).url;
+        window.location.href = route([Number(id), rest.join('/')]).url;
     }
 
     return (
