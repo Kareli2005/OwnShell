@@ -122,7 +122,7 @@ export default function FilesPanel({ project, files }: Props) {
                     </>
                 )}
             </div>
-            <div className="min-h-0 flex-1 overflow-hidden rounded-lg border">
+            <div className="min-h-64 flex-1 overflow-hidden rounded-lg border">
                 {failed ? (
                     <p className="p-3 text-sm text-destructive-foreground">
                         {failed}
