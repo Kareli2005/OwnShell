@@ -14,4 +14,4 @@ sudo sh scripts/setup.sh
 
 Keep the one-time setup code it prints, open the address it shows and sign in with your server account. Every other user then runs `sh scripts/join.sh` as themselves, and an admin allows them under Settings → Users.
 
-Requirements, accounts and permissions, updates and the rest are in [docs/SETUP.md](docs/SETUP.md). The plan and status are in [docs/PLAN.md](docs/PLAN.md).
+Requirements, accounts and permissions, updates and the rest are in [docs/SETUP.md](docs/SETUP.md). How it fits together is in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Released under the [MIT license](LICENSE).
