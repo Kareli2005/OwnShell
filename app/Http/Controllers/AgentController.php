@@ -47,11 +47,11 @@ class AgentController extends Controller
         $data = $request->validate([
             'chat' => ['required', 'uuid'],
             'name' => ['required', 'string', 'max:1000'],
-            'data' => ['present', 'nullable', 'string', 'max:7000000'],
+            'data' => ['present', 'nullable', 'string', 'max:42000000'],
         ]);
 
         try {
-            return response()->json(['result' => $this->agent->upload($environment, $data['chat'], $data['name'], $data['data'] ?? '')]);
+            return response()->json(['result' => $this->agent->upload($environment, $project, $data['chat'], $data['name'], $data['data'] ?? '')]);
         } catch (AgentException $exception) {
             return response()->json(['message' => $exception->getMessage()], 422);
         }
@@ -64,7 +64,7 @@ class AgentController extends Controller
         $data = $request->validate(['chat' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:255']]);
 
         try {
-            $image = $this->agent->image($environment, $data['chat'], $data['name']);
+            $image = $this->agent->image($environment, $project, $data['chat'], $data['name']);
         } catch (AgentException) {
             abort(404);
         }

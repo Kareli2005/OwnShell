@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtempSync } from 'node:fs';
+import { mkdtemp, readFile, rm, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -8,6 +9,7 @@ import { AgentRuntime } from '../src/agentRuntime.ts';
 import { describeFiles, imageType, Uploads } from '../src/uploads.ts';
 import { titleOf, parseEntries, Transcript } from '../src/transcript.ts';
 
+const CWD = mkdtempSync(join(tmpdir(), 'ownshell-project-'));
 const ID = '11111111-2222-3333-4444-555555555555';
 const tick = () => new Promise((resolve) => setTimeout(resolve, 10));
 
@@ -58,7 +60,7 @@ test('relays a turn and waits for approval', async () => {
     const seen: any = {};
     const manager = new AgentManager(new FakeRuntime(), fakeQuery(seen));
     const events: ChatEvent[] = [];
-    const chat = manager.attach('key', ID, { cwd: '/tmp' }, (event) => events.push(event));
+    const chat = manager.attach('key', ID, { cwd: CWD }, (event) => events.push(event));
 
     await chat.send('list files');
     await tick();
@@ -73,7 +75,7 @@ test('relays a turn and waits for approval', async () => {
 
     assert.equal(seen.decision.behavior, 'allow');
     assert.equal(seen.sessionId, ID);
-    assert.equal(seen.cwd, '/tmp');
+    assert.equal(seen.cwd, CWD);
     assert.equal(seen.permissionMode, 'default');
     assert.equal(seen.env.TERMINAL_SIGNING_SECRET, undefined);
     assert.deepEqual(chat.snapshot().items.map((item) => item.kind), ['user', 'permission', 'tool', 'text']);
@@ -85,7 +87,7 @@ test('relays a turn and waits for approval', async () => {
 test('denies a waiting tool call when interrupted', async () => {
     const seen: any = {};
     const manager = new AgentManager(new FakeRuntime(), fakeQuery(seen));
-    const chat = manager.attach('key', ID, { cwd: '/tmp' }, () => {});
+    const chat = manager.attach('key', ID, { cwd: CWD }, () => {});
 
     await chat.send('list files');
     await tick();
@@ -108,7 +110,7 @@ test('reopens a saved conversation', async () => {
 
     const seen: any = {};
     const manager = new AgentManager(runtime, fakeQuery(seen));
-    const chat = manager.attach('key', ID, { cwd: '/tmp' }, () => {});
+    const chat = manager.attach('key', ID, { cwd: CWD }, () => {});
 
     await chat.ready;
     assert.deepEqual(chat.snapshot().items.map((item) => item.text), ['hello there', 'Hi.']);
@@ -123,7 +125,7 @@ test('reopens a saved conversation', async () => {
 test('reports models, usage and model changes', async () => {
     const seen: any = {};
     const manager = new AgentManager(new FakeRuntime(), fakeQuery(seen));
-    const chat = manager.attach('key', ID, { cwd: '/tmp' }, () => {});
+    const chat = manager.attach('key', ID, { cwd: CWD }, () => {});
 
     await tick();
 
@@ -152,7 +154,7 @@ test('reports models, usage and model changes', async () => {
 test('changes the mode at once and goes back when it is refused', async () => {
     const seen: any = {};
     const manager = new AgentManager(new FakeRuntime(), fakeQuery(seen));
-    const chat = manager.attach('key', ID, { cwd: '/tmp' }, () => {});
+    const chat = manager.attach('key', ID, { cwd: CWD }, () => {});
 
     await tick();
 
@@ -175,17 +177,19 @@ test('sends attached files and shows them again later', async () => {
     try {
         const seen: any = {};
         const manager = new AgentManager(new FakeRuntime(), fakeQuery(seen));
-        const chat = manager.attach('key', ID, { cwd: '/tmp' }, () => {});
+        const chat = manager.attach('key', ID, { cwd: CWD }, () => {});
         const png = Buffer.from('\x89PNG\r\n\x1a\n....', 'latin1');
-        const image = await manager.upload(null, ID, 'a b.png', png.toString('base64'));
-        const text = await manager.upload(null, ID, '../../x\n"$(id)".txt', Buffer.from('hi').toString('base64'));
-        const path = await new Uploads().path(null, ID, text);
+        const image = await manager.upload(null, CWD, ID, 'a b.png', png.toString('base64'));
+        const text = await manager.upload(null, CWD, ID, '../../x\n"$(id)".txt', Buffer.from('hi').toString('base64'));
+        const path = await new Uploads().path(null, CWD, ID, text);
 
         assert.match(image, /^[0-9a-f]{8}-a b\.png$/);
-        assert.ok(path.startsWith(`${process.env.HOME}/.ownshell/uploads/${ID}/`) && !text.includes('/'));
-        assert.deepEqual(await manager.image(null, ID, image), { type: 'image/png', data: png.toString('base64') });
-        await assert.rejects(manager.image(null, ID, text), /not an image/);
-        await assert.rejects(manager.image(null, ID, '../secret'), /Unknown/);
+        assert.ok(path.startsWith(`${CWD}/uploads/chats/${ID}/`) && !text.includes('/'));
+        assert.equal((await readFile(`${CWD}/uploads/.gitignore`, 'utf8')).trim(), '*');
+        assert.ok((await stat(`${CWD}/uploads/files`)).isDirectory());
+        assert.deepEqual(await manager.image(null, CWD, ID, image), { type: 'image/png', data: png.toString('base64') });
+        await assert.rejects(manager.image(null, CWD, ID, text), /not an image/);
+        await assert.rejects(manager.image(null, CWD, ID, '../secret'), /Unknown/);
 
         await chat.send('look', [image, text]);
         await tick();
@@ -209,5 +213,11 @@ test('sends attached files and shows them again later', async () => {
 test('refuses ids that are not conversation ids', () => {
     const manager = new AgentManager(new FakeRuntime());
 
-    assert.throws(() => manager.attach('key', '../../etc/passwd', { cwd: '/tmp' }, () => {}), /Unknown/);
+    assert.throws(() => manager.attach('key', '../../etc/passwd', { cwd: CWD }, () => {}), /Unknown/);
+});
+
+test('files over 30 MB are refused', async () => {
+    const big = Buffer.alloc(30 * 1024 * 1024 + 1).toString('base64');
+
+    await assert.rejects(new Uploads().save(null, CWD, ID, 'big.bin', big), /30 MB/);
 });

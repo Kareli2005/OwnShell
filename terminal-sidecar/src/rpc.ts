@@ -12,7 +12,7 @@ import { validateToken } from './tokenValidator.ts';
 type Params = Record<string, unknown>;
 type CloseShells = (cwd: string, container: string | null) => void;
 
-const BODY_LIMIT = 16 * 1024 * 1024;
+const BODY_LIMIT = 48 * 1024 * 1024;
 
 /** Answers signed requests from Laravel about containers and folders. */
 export function createRpc(secret: string, closeShells: CloseShells, agents: AgentManager, containers = new Containers(), stats = new SystemStats(), network = new Network()) {
@@ -24,9 +24,10 @@ export function createRpc(secret: string, closeShells: CloseShells, agents: Agen
     const methods: Record<string, (params: Params) => unknown> = {
         'agent.status': ({ container }) => agents.runtime.status(container ? String(container) : null),
         'agent.sessions': ({ cwd, container }) => agents.history(String(cwd), container ? String(container) : null),
-        'agent.upload': ({ container, chat, name, data }) =>
-            agents.upload(container ? String(container) : null, String(chat), String(name), String(data)),
-        'agent.image': ({ container, chat, name }) => agents.image(container ? String(container) : null, String(chat), String(name)),
+        'agent.upload': ({ container, cwd, chat, name, data }) =>
+            agents.upload(container ? String(container) : null, String(cwd), String(chat), String(name), String(data)),
+        'agent.image': ({ container, cwd, chat, name }) =>
+            agents.image(container ? String(container) : null, String(cwd), String(chat), String(name)),
         'system.stats': () => stats.current(),
         'network.status': () => network.status(),
         'network.apply': (params) => network.apply(params as unknown as NetworkInput),

@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { base64, LIMIT } from '@/components/ide/upload';
+import { base64 } from '@/components/ide/upload';
 import { uuid } from '@/lib/browser';
 import { api } from '@/lib/api';
 import { store } from '@/routes/agent/files';
@@ -13,6 +13,7 @@ export type Attachment = {
     stored?: string;
 };
 
+const LIMIT = 30 * 1024 * 1024;
 const MAX_FILES = 10;
 const MAX_EDGE = 2000;
 const MAX_IMAGE = 3.5 * 1024 * 1024;
@@ -86,7 +87,7 @@ export function useAttachments(project: [number, string], chat: string) {
             const file = image ? await fit(original) : original;
 
             if (file.size > LIMIT) {
-                throw new Error('files over 5 MB can not be attached.');
+                throw new Error('files over 30 MB can not be attached.');
             }
 
             const stored = await api<string>(store(project), {

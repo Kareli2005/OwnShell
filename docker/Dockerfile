@@ -19,6 +19,7 @@ RUN docker-php-ext-enable opcache \
  && printf '%s\n' 'opcache.enable=1' 'opcache.memory_consumption=192' \
     'opcache.max_accelerated_files=20000' 'opcache.validate_timestamps=1' \
     'opcache.revalidate_freq=0' 'realpath_cache_size=4096K' \
+    'post_max_size=50M' 'memory_limit=512M' \
     > /usr/local/etc/php/conf.d/zz-dev.ini
 
 RUN mkdir -p /app/terminal-sidecar/node_modules && chown -R dev:dev /app

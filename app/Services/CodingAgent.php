@@ -30,10 +30,11 @@ class CodingAgent
     }
 
     /** Save a file for a conversation and return the name it got. */
-    public function upload(Environment $environment, string $chat, string $name, string $data): string
+    public function upload(Environment $environment, string $project, string $chat, string $name, string $data): string
     {
         return $this->server->call('agent.upload', [
             'container' => $environment->container,
+            'cwd' => $environment->path($project),
             'chat' => $chat,
             'name' => $name,
             'data' => $data,
@@ -41,8 +42,8 @@ class CodingAgent
     }
 
     /** @return array{type: string, data: string} */
-    public function image(Environment $environment, string $chat, string $name): array
+    public function image(Environment $environment, string $project, string $chat, string $name): array
     {
-        return $this->server->call('agent.image', ['container' => $environment->container, 'chat' => $chat, 'name' => $name]);
+        return $this->server->call('agent.image', ['container' => $environment->container, 'cwd' => $environment->path($project), 'chat' => $chat, 'name' => $name]);
     }
 }
