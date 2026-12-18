@@ -28,23 +28,9 @@ export default function Markdown({ text }: { text: string }) {
                 remarkPlugins={[remarkGfm]}
                 components={{
                     pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
-                    a: ({ href, children }) => (
-                        <a
-                            href={href}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            {children}
-                        </a>
-                    ),
+                    a: ({ href, children }) => <a href={href}>{children}</a>,
                     img: ({ src, alt }) => (
-                        <a
-                            href={String(src)}
-                            target="_blank"
-                            rel="noopener noreferrer"
-                        >
-                            {alt || String(src)}
-                        </a>
+                        <a href={String(src)}>{alt || String(src)}</a>
                     ),
                 }}
             >

@@ -185,8 +185,6 @@ export default function Ide({
                 )}
                 <a
                     href={dashboard().url}
-                    target="_blank"
-                    rel="noopener"
                     aria-label="Dashboard"
                     className="flex shrink-0 items-center gap-1"
                 >
@@ -195,8 +193,6 @@ export default function Ide({
                 <span className="text-muted-foreground">/</span>
                 <a
                     href={show(project).url}
-                    target="_blank"
-                    rel="noopener"
                     className="min-w-0 truncate font-medium hover:underline"
                 >
                     {name}
@@ -226,12 +222,7 @@ export default function Ide({
                         className="pointer-coarse:h-10"
                         asChild
                     >
-                        <a
-                            href={agent(project).url}
-                            target="_blank"
-                            rel="noopener"
-                            aria-label="Agent mode"
-                        >
+                        <a href={agent(project).url} aria-label="Agent mode">
                             <Bot />
                             {!phone && 'Agent mode'}
                         </a>

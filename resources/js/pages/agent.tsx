@@ -441,8 +441,6 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                 )}
                 <a
                     href={dashboard().url}
-                    target="_blank"
-                    rel="noopener"
                     aria-label="Dashboard"
                     className="flex shrink-0 items-center gap-1"
                 >
@@ -515,12 +513,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     className="pointer-coarse:h-10"
                     asChild
                 >
-                    <a
-                        href={ide(project).url}
-                        target="_blank"
-                        rel="noopener"
-                        aria-label="IDE mode"
-                    >
+                    <a href={ide(project).url} aria-label="IDE mode">
                         <Code />
                         {!phone && <span>IDE mode</span>}
                     </a>
