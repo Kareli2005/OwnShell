@@ -67,6 +67,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('api/agent/{environment}/{project}/sessions', [AgentController::class, 'sessions'])->name('agent.sessions');
     Route::post('api/agent/{environment}/{project}/files', [AgentController::class, 'upload'])->name('agent.files.store');
     Route::get('api/agent/{environment}/{project}/files', [AgentController::class, 'image'])->name('agent.files.show');
+    Route::get('api/agent/{environment}/{project}/files/raw', [AgentController::class, 'file'])->name('agent.files.raw');
     Route::post('api/agent/{environment}/{project}/token', [AgentController::class, 'token'])
         ->middleware('throttle:60,1')
         ->name('agent.token');

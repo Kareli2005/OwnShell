@@ -555,6 +555,15 @@ export class AgentManager {
         return { type, data: data.toString('base64') };
     }
 
+    /** Return any attached file as base64 for previewing it on the page. */
+    async file(container: string | null, cwd: string, chat: string, name: string): Promise<{ data: string }> {
+        if (!isChatId(chat)) {
+            throw new Error('Unknown conversation.');
+        }
+
+        return { data: (await this.uploads.read(container, cwd, chat, name)).toString('base64') };
+    }
+
     /** List the saved conversations of a project, newest first. */
     async history(cwd: string, container: string | null): Promise<{ id: string; title: string; modified: number }[]> {
         const files = (await this.runtime.sessions(cwd, container))

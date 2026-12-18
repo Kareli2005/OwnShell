@@ -46,4 +46,10 @@ class CodingAgent
     {
         return $this->server->call('agent.image', ['container' => $environment->container, 'cwd' => $environment->path($project), 'chat' => $chat, 'name' => $name]);
     }
+
+    /** @return array{data: string} */
+    public function file(Environment $environment, string $project, string $chat, string $name): array
+    {
+        return $this->server->call('agent.file', ['container' => $environment->container, 'cwd' => $environment->path($project), 'chat' => $chat, 'name' => $name]);
+    }
 }
