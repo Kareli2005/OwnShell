@@ -1,7 +1,8 @@
-import { File, Folder, Search } from 'lucide-react';
+import { File, Folder, Search, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { FilePreview } from '@/components/agent/files-panel';
 import FileTree from '@/components/ide/file-tree';
+import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { api } from '@/lib/api';
 import { all } from '@/routes/ide/files';
@@ -60,15 +61,26 @@ export default function ProjectFiles({
 
     return (
         <div className="flex h-full min-h-0 flex-col gap-3">
-            <div className="relative -m-1 shrink-0 p-1">
-                <Search className="absolute top-3.5 left-3.5 size-4 text-muted-foreground" />
+            <div className="group relative -m-1 shrink-0 p-1">
+                <Search className="absolute top-3.5 left-3.5 size-4 text-muted-foreground group-focus-within:text-foreground" />
                 <Input
                     value={query}
                     onChange={(event) => setQuery(event.target.value)}
                     placeholder="Search files and folders"
                     aria-label="Search files and folders"
-                    className="pl-8 transition-none"
+                    className="rounded-lg bg-muted/40 pr-8 pl-9 transition-none"
                 />
+                {query && (
+                    <Button
+                        size="icon"
+                        variant="ghost"
+                        className="absolute top-1.5 right-1.5 size-7 text-muted-foreground"
+                        aria-label="Clear search"
+                        onClick={() => setQuery('')}
+                    >
+                        <X />
+                    </Button>
+                )}
             </div>
             <div className="max-h-72 min-h-32 shrink-0 overflow-auto rounded-lg border">
                 {wanted ? (
@@ -78,7 +90,7 @@ export default function ProjectFiles({
                                 <li key={`${folder}${p}`}>
                                     <button
                                         type="button"
-                                        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left hover:bg-accent"
+                                        className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left hover:bg-accent pointer-coarse:py-2.5"
                                         onClick={() =>
                                             folder
                                                 ? setQuery(`${p}/`)
@@ -86,11 +98,26 @@ export default function ProjectFiles({
                                         }
                                     >
                                         {folder ? (
-                                            <Folder className="size-4 shrink-0" />
+                                            <Folder className="size-4 shrink-0 text-muted-foreground" />
                                         ) : (
-                                            <File className="size-4 shrink-0" />
+                                            <File className="size-4 shrink-0 text-muted-foreground" />
                                         )}
-                                        <span className="truncate">{p}</span>
+                                        <span className="min-w-0 truncate">
+                                            <span className="text-muted-foreground">
+                                                {p.includes('/')
+                                                    ? p.slice(
+                                                          0,
+                                                          p.lastIndexOf('/') +
+                                                              1,
+                                                      )
+                                                    : ''}
+                                            </span>
+                                            <span className="font-medium">
+                                                {p.slice(
+                                                    p.lastIndexOf('/') + 1,
+                                                )}
+                                            </span>
+                                        </span>
                                     </button>
                                 </li>
                             ))}
