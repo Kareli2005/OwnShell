@@ -1,14 +1,7 @@
-import {
-    ArrowUp,
-    FilePen,
-    Hand,
-    ListChecks,
-    Paperclip,
-    Square,
-    Zap,
-} from 'lucide-react';
+import { ArrowUp, FilePen, Hand, ListChecks, Square, Zap } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useEffect, useRef } from 'react';
+import AttachMenu from '@/components/agent/attach-menu';
 import { PendingFiles } from '@/components/agent/attachments';
 import ModelMenu from '@/components/agent/model-menu';
 import type { Mode, Model } from '@/components/agent/types';
@@ -71,7 +64,6 @@ export default function Composer({
     onEffort,
 }: Props) {
     const field = useRef<HTMLTextAreaElement>(null);
-    const picker = useRef<HTMLInputElement>(null);
     const touch = useMedia('(pointer: coarse)');
     const stored = attachments.flatMap((one) => one.stored ?? []);
     const sendable =
@@ -144,26 +136,7 @@ export default function Composer({
                 }}
             />
             <div className={cn('flex items-center gap-2', compact && 'gap-1')}>
-                <input
-                    ref={picker}
-                    type="file"
-                    multiple
-                    hidden
-                    onChange={({ target }) => {
-                        onAttach([...(target.files ?? [])]);
-                        target.value = '';
-                    }}
-                />
-                <Button
-                    size="icon"
-                    variant="ghost"
-                    className="size-8 shrink-0 pointer-coarse:size-11"
-                    aria-label="Attach files"
-                    title="Attach files"
-                    onClick={() => picker.current?.click()}
-                >
-                    <Paperclip />
-                </Button>
+                <AttachMenu onAttach={onAttach} />
                 <Select
                     value={mode}
                     onValueChange={(value) => onMode(value as Mode)}
