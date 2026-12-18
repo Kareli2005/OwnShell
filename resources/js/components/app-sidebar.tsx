@@ -1,8 +1,14 @@
-import { Link } from '@inertiajs/react';
-import { LayoutGrid, Server, Settings, SquareCode } from 'lucide-react';
-import AppLogo from '@/components/app-logo';
-import { NavMain } from '@/components/nav-main';
-import { NavUser } from '@/components/nav-user';
+import { Link } from "@inertiajs/react";
+import {
+    BookOpen,
+    LayoutGrid,
+    Server,
+    Settings,
+    SquareCode,
+} from "lucide-react";
+import AppLogo from "@/components/app-logo";
+import { NavMain } from "@/components/nav-main";
+import { NavUser } from "@/components/nav-user";
 import {
     Sidebar,
     SidebarContent,
@@ -11,30 +17,35 @@ import {
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
-} from '@/components/ui/sidebar';
-import { dashboard, settings } from '@/routes';
-import { index as environments } from '@/routes/environments';
-import { index as projects } from '@/routes/projects';
-import type { NavItem } from '@/types';
+} from "@/components/ui/sidebar";
+import { dashboard, docs, settings } from "@/routes";
+import { index as environments } from "@/routes/environments";
+import { index as projects } from "@/routes/projects";
+import type { NavItem } from "@/types";
 
 const mainNavItems: NavItem[] = [
     {
-        title: 'Dashboard',
+        title: "Dashboard",
         href: dashboard(),
         icon: LayoutGrid,
     },
     {
-        title: 'Projects',
+        title: "Projects",
         href: projects(),
         icon: SquareCode,
     },
     {
-        title: 'Environments',
+        title: "Environments",
         href: environments(),
         icon: Server,
     },
     {
-        title: 'Settings',
+        title: "Docs",
+        href: docs(),
+        icon: BookOpen,
+    },
+    {
+        title: "Settings",
         href: settings(),
         icon: Settings,
     },

@@ -25,3 +25,11 @@ test('the dashboard shows the server and its projects by size', function () {
             ->where('system.stats.hostname', 'box')
             ->loadDeferredProps(fn (Assert $reload) => $reload->where('projects.0.name', 'big')));
 });
+
+test('the docs page needs a login and renders for the owner', function () {
+    $this->get(route('docs'))->assertRedirect(route('login'));
+
+    $this->actingAs(User::factory()->create())
+        ->get(route('docs'))
+        ->assertInertia(fn (Assert $page) => $page->component('docs'));
+});

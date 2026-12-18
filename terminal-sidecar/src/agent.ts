@@ -42,6 +42,7 @@ export class Chat {
     private pending = new Map<string, (answer: Answer) => void>();
     private query?: Query;
     private starting?: Promise<void>;
+    private described?: Promise<void>;
     private used = false;
     private models: Model[] = [];
     private usage: Usage = NO_USAGE;
@@ -179,6 +180,7 @@ export class Chat {
 
     async setModel(model: string): Promise<void> {
         await this.warm();
+        await this.described;
 
         if (this.models.some(({ value }) => value === model)) {
             this.model = model;
@@ -295,7 +297,7 @@ export class Chat {
 
         this.query = query;
         void this.consume(query);
-        void this.describe(query);
+        this.described = this.describe(query);
     }
 
     private async consume(query: Query): Promise<void> {

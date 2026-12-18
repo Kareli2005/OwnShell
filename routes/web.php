@@ -27,6 +27,7 @@ Route::middleware('auth')->group(function () {
 
 Route::middleware(['auth', 'verified'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+    Route::inertia('docs', 'docs')->name('docs');
     Route::get('environments', [EnvironmentController::class, 'index'])->name('environments.index');
     Route::post('environments', [EnvironmentController::class, 'store'])->name('environments.store');
     Route::post('environments/bulk', [EnvironmentController::class, 'bulk'])->name('environments.bulk');
