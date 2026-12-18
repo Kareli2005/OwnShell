@@ -8,23 +8,15 @@ use Illuminate\Database\Eloquent\Model;
 /**
  * @property int $id
  * @property string $name
- * @property string $type
- * @property string|null $image
- * @property string|null $container
  * @property string $folder
  * @property string|null $agent
  */
-#[Fillable(['name', 'type', 'image', 'container', 'folder', 'agent'])]
+#[Fillable(['name', 'folder', 'agent'])]
 class Environment extends Model
 {
-    public function isDocker(): bool
-    {
-        return $this->type === 'docker';
-    }
-
-    /** The project path as a shell in this environment sees it. */
+    /** The folder of a project on the server. */
     public function path(string $project): string
     {
-        return ($this->isDocker() ? '/projects' : $this->folder).'/'.$project;
+        return $this->folder.'/'.$project;
     }
 }

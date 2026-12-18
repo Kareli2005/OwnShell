@@ -7,12 +7,10 @@ export default function DeleteEnvironment({
 }: {
     environment: Environment;
 }) {
-    const { type, projects, sharesFolder, folder } = environment;
+    const { projects, sharesFolder, folder } = environment;
     const erased = sharesFolder ? [] : projects;
     const action =
-        type === 'docker'
-            ? 'This permanently deletes the container and everything installed inside it.'
-            : 'This permanently removes it from OwnShell and closes its terminals.';
+        'This permanently removes it from OwnShell and closes its terminals.';
 
     return (
         <ConfirmDelete

@@ -1,7 +1,7 @@
 import { join } from 'node:path';
-import { INSTANCE } from './containers.ts';
+import { INSTANCE } from './instance.ts';
 import { Network } from './network.ts';
-import { ContainerSessions, createServer } from './server.ts';
+import { createServer } from './server.ts';
 import { Workers } from './workers.ts';
 
 const env = process.env;
@@ -15,20 +15,14 @@ if (secret.length < 32) {
     throw new Error('Set TERMINAL_SIGNING_SECRET (32+ characters).');
 }
 
-const runtime = env.OWNSHELL_RUNTIME_DIR ?? '/run/ownshell';
-const sessions = new ContainerSessions();
 const network = new Network();
 setInterval(() => network.renew().catch((error) => console.error(error.message)), 12 * 60 * 60 * 1000);
 createServer({
     host: env.TERMINAL_SIDECAR_HOST ?? '127.0.0.1',
     port: Number(env.TERMINAL_SIDECAR_PORT ?? 3001),
     secret,
-    workers: new Workers(join(runtime, INSTANCE), join(runtime, INSTANCE, '.login.sock')),
-    sessions,
+    workers: new Workers(env.OWNSHELL_RUNTIME_DIR ?? join('/run/ownshell', INSTANCE)),
     network,
 });
 
-process.on('SIGTERM', () => {
-    sessions.closeAll();
-    process.exit(0);
-});
+process.on('SIGTERM', () => process.exit(0));

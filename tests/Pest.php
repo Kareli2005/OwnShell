@@ -1,6 +1,8 @@
 <?php
 
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Tests\TestCase;
 
@@ -17,6 +19,7 @@ use Tests\TestCase;
 
 pest()->extend(TestCase::class)
     ->use(RefreshDatabase::class)
+    ->beforeEach(fn () => fakeServer())
     ->in('Feature');
 
 /*
@@ -50,36 +53,38 @@ function something()
     // ..
 }
 
-/** @param  array<string, mixed>  $results */
-function fakeAgent(array $results): void
-{
-    Http::fake(
-        fn ($request) => Http::response(['result' => $results[$request['method']] ?? null]),
-    );
-}
-
 /**
- * Fake the service on the server: accounts sign in with the given passwords, other methods answer from the results.
+ * Fake the service on the server. Accounts sign in with the given passwords; the accounts of signed-in users
+ * stay valid and are admins unless a list of admins is given. Other methods answer from the results.
  *
  * @param  array<string, string>  $passwords
  * @param  array<string, mixed>  $results
- * @param  list<string>  $admins
+ * @param  list<string>|null  $admins
  */
-function fakeServer(array $passwords, array $results = [], array $admins = []): void
+function fakeServer(array $passwords = [], array $results = [], ?array $admins = null): void
 {
-    Http::fake(function ($request) use ($passwords, $results, $admins) {
-        if (! in_array($request['method'], ['auth.verify', 'auth.start'], true)) {
-            return Http::response(['result' => $results[$request['method']] ?? null]);
-        }
+    Http::swap(new Factory);
 
-        $name = $request['params']['username'];
+    $uidOf = fn (string $name) => User::query()->where('username', $name)->value('uid')
+        ?? 2000 + (int) array_search($name, array_keys($passwords), true);
 
-        if (($passwords[$name] ?? null) !== $request['params']['password']) {
-            return Http::response(['message' => 'Wrong username or password.'], 403);
-        }
+    Http::fake(function ($request) use ($passwords, $results, $admins, $uidOf) {
+        $name = $request['params']['username'] ?? null;
+        $uid = $name ? $uidOf($name) : 0;
+        $account = ['uid' => $uid, 'gid' => $uid, 'admin' => $admins === null || in_array($name, $admins, true)];
 
-        $uid = 2000 + (int) array_search($name, array_keys($passwords), true);
-
-        return Http::response(['result' => ['uid' => $uid, 'gid' => $uid, 'admin' => in_array($name, $admins, true)]]);
+        return match ($request['method']) {
+            'auth.verify' => ($passwords[$name] ?? null) === $request['params']['password']
+                ? Http::response(['result' => $account])
+                : Http::response(['message' => 'Wrong username or password.'], 403),
+            'account.get' => Http::response(['result' => User::query()->where('username', $name)->exists() || isset($passwords[$name]) ? $account : null]),
+            default => Http::response(['result' => $results[$request['method']] ?? null]),
+        };
     });
+}
+
+/** @param  array<string, mixed>  $results */
+function fakeAgent(array $results): void
+{
+    fakeServer([], $results);
 }

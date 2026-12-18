@@ -4,7 +4,7 @@ use App\Models\User;
 use PragmaRX\Google2FA\Google2FA;
 
 test('an authenticator app can be set up and is asked for at login', function () {
-    $user = User::factory()->create(['username' => 'me']);
+    $user = User::factory()->withoutTwoFactor()->create(['username' => 'me', 'uid' => 2000]);
     fakeServer(['me' => 'secret-pass']);
     $this->actingAs($user);
 

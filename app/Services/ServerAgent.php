@@ -30,11 +30,6 @@ class ServerAgent
             throw new AgentException('The OwnShell service on the server is not running.');
         }
 
-        if ($response->status() === 409 && Auth::check()) {
-            Auth::guard('web')->logout();
-            session()->invalidate();
-        }
-
         if ($response->failed()) {
             throw new AgentException((string) ($response->json('message') ?? 'The OwnShell service failed.'));
         }

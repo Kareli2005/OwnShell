@@ -2,16 +2,14 @@ import type { IncomingMessage, ServerResponse } from 'node:http';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import type { AgentManager } from './agent.ts';
-import { Containers, INSTANCE } from './containers.ts';
 import { ProjectFiles } from './files.ts';
 import { ProjectGit } from './git.ts';
-import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, purgeable, removeIfEmpty, renameProject, UPLOADS } from './folders.ts';
-import { Network, type NetworkInput } from './network.ts';
-import { SystemStats } from './stats.ts';
+import { createProject, eraseFolder, listFolders, listProjects, prepareFolder, projectPath, purgeable, renameProject, UPLOADS } from './folders.ts';
+import type { PtyManager } from './ptyManager.ts';
+import type { ProjectUsage } from './usage.ts';
 
 export type Params = Record<string, unknown>;
 export type Methods = Record<string, (params: Params) => unknown>;
-export type CloseShells = (cwd: string, container: string | null) => void;
 
 const BODY_LIMIT = 48 * 1024 * 1024;
 
@@ -25,23 +23,24 @@ export class RpcError extends Error {
     }
 }
 
-/** The folder of a project as its shells and chats see it. */
-export const projectCwd = ({ folder, name, container }: Params) => join(container ? '/projects' : String(folder), String(name));
+type Places = { agents: AgentManager; shells: PtyManager; usage: ProjectUsage };
 
-/** Work on the files, git and chats of a user; it runs with that user's own permissions. */
-export function userMethods(agents: AgentManager, closeShells: CloseShells): Methods {
+/** The work on files, git, chats and shells of one user; it runs with that user's own permissions. */
+export function userMethods({ agents, shells, usage }: Places): Methods {
     const files = ({ folder, project }: Params) => new ProjectFiles(String(folder), String(project));
     const git = (params: Params) => new ProjectGit(files(params));
     const paths = ({ paths }: Params) => ((paths as unknown[] | undefined) ?? []).map(String);
-    const container = ({ container }: Params) => (container ? String(container) : null);
+    const closeShells = (cwd: string) => {
+        shells.closeIn(cwd);
+        agents.closeIn(cwd);
+    };
 
     return {
-        'agent.status': (params) => agents.runtime.status(container(params)),
-        'agent.sessions': (params) => agents.history(String(params.cwd), container(params)),
-        'agent.upload': (params) =>
-            agents.upload(container(params), String(params.cwd), String(params.chat), String(params.name), String(params.data)),
-        'agent.image': (params) => agents.image(container(params), String(params.cwd), String(params.chat), String(params.name)),
-        'agent.file': (params) => agents.file(container(params), String(params.cwd), String(params.chat), String(params.name)),
+        'agent.status': () => agents.runtime.status(),
+        'agent.sessions': (params) => agents.history(String(params.cwd)),
+        'agent.upload': (params) => agents.upload(String(params.cwd), String(params.chat), String(params.name), String(params.data)),
+        'agent.image': (params) => agents.image(String(params.cwd), String(params.chat), String(params.name)),
+        'agent.file': (params) => agents.file(String(params.cwd), String(params.chat), String(params.name)),
         'files.list': (params) => files(params).list(String(params.path ?? '')),
         'files.all': (params) => files(params).all(),
         'files.upload': (params) => files(params).upload(String(params.path), String(params.data)),
@@ -63,52 +62,30 @@ export function userMethods(agents: AgentManager, closeShells: CloseShells): Met
         'git.checkout': (params) => git(params).checkout(String(params.branch), params.create === true),
         'git.sync': (params) => git(params).sync(String(params.direction)),
         'folders.list': ({ path }) => listFolders(path ? String(path) : homedir()),
+        'folders.prepare': ({ folder }) => prepareFolder(String(folder)),
         'projects.list': ({ folder }) => listProjects(String(folder)),
+        'projects.usage': ({ folders }) => usage.measureAll((folders as unknown[]).map(String)),
         'projects.create': ({ folder, name }) => createProject(String(folder), String(name)),
         'projects.rename': async (params) => {
             if (params.to !== params.name) {
                 await renameProject(String(params.folder), String(params.name), String(params.to));
-                closeShells(projectCwd(params), container(params));
+                closeShells(join(String(params.folder), String(params.name)));
             }
         },
         'projects.delete': async (params) => {
             const { path } = await projectPath(String(params.folder), String(params.name));
 
-            closeShells(projectCwd(params), container(params));
+            closeShells(path);
             await eraseFolder(path);
             await eraseFolder(join(dirname(path), UPLOADS, String(params.name)));
         },
-        'shells.close': ({ cwd, container: name }) => closeShells(String(cwd), name ? String(name) : null),
-    };
-}
-
-/** Work for the whole server that only the service itself does; Laravel lets only admins ask for it. */
-export function serviceMethods(containers: Containers, stats: SystemStats, network: Network): Methods {
-    return {
-        'system.stats': () => stats.current(),
-        'network.status': () => network.status(),
-        'network.apply': (params) => network.apply(params as unknown as NetworkInput),
-        'projects.usage': ({ folders }) => stats.usage((folders as unknown[]).map(String)),
-        'containers.list': () => containers.list(),
-        'containers.create': ({ name, image, folder }) => containers.create(String(name), String(image), String(folder)),
-        'containers.start': ({ names }) => containers.change((names as unknown[]).map(String), 'start'),
-        'containers.stop': ({ names }) => containers.change((names as unknown[]).map(String), 'stop'),
-        'containers.remove': ({ name }) => containers.remove(String(name)),
-        'folders.prepare': ({ folder, fallback }) =>
-            prepareFolder(folder ? String(folder) : join(homedir(), 'ownshell', INSTANCE, String(fallback).replace(/[^a-z0-9-]/g, ''))),
-        'projects.purge': async ({ folder, container }) => {
-            for (const { name, path } of await purgeable(String(folder))) {
-                if (container) {
-                    await containers.erase(String(container), name);
-                }
-
+        'projects.purge': async ({ folder }) => {
+            for (const { path } of await purgeable(String(folder))) {
+                closeShells(path);
                 await eraseFolder(path);
             }
-
-            if (container) {
-                await removeIfEmpty(String(folder));
-            }
         },
+        'shells.close': ({ folder }) => closeShells(String(folder)),
     };
 }
 

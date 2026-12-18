@@ -7,20 +7,32 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { AgentManager } from '../src/agent.ts';
 import { holdsOwnShell } from '../src/folders.ts';
+import { PasswordGate } from '../src/password.ts';
 import { PtyManager } from '../src/ptyManager.ts';
 import { createServer, createWorkerServer } from '../src/server.ts';
 import { Workers } from '../src/workers.ts';
 
 const secret = 's'.repeat(32);
-const me = userInfo().username;
+const me = userInfo();
+const account = (name: string, admin: boolean) =>
+    name === me.username || name === 'bob' ? { name, uid: name === 'bob' ? me.uid + 1 : me.uid, gid: me.gid, home: me.homedir, shell: '/bin/bash', admin } : null;
+let admin = true;
 const sockets = await mkdtemp(join(tmpdir(), 'ownshell-run-'));
-const server = createServer({ host: '127.0.0.1', port: 0, secret, workers: new Workers(sockets, join(sockets, '.login.sock')) });
-const worker = createWorkerServer(new PtyManager(), new AgentManager());
+const server = createServer({
+    host: '127.0.0.1',
+    port: 0,
+    secret,
+    workers: new Workers(sockets),
+    accounts: (name) => account(name, admin),
+    listAccounts: () => [{ name: me.username, uid: me.uid, gid: me.gid, home: me.homedir, shell: '/bin/bash', admin }],
+});
+const gate = new PasswordGate(me.username, async (_name, password) => password === 'right');
+const worker = createWorkerServer(new PtyManager(), new AgentManager(), gate);
 let base: string;
 
 before(async () => {
     base = await realpath(await mkdtemp(join(tmpdir(), 'ownshell-')));
-    worker.listen(join(sockets, `${me}.sock`));
+    worker.listen(join(sockets, `${me.username}.sock`));
     await once(worker, 'listening');
 
     if (!server.listening) {
@@ -35,7 +47,7 @@ after(async () => {
     await rm(sockets, { recursive: true, force: true });
 });
 
-async function call(method: string, params: object = {}, aud = 'rpc', user: string | null = me) {
+async function call(method: string, params: object = {}, aud = 'rpc', user: string | null = me.username) {
     const payload = Buffer.from(JSON.stringify({ aud, user, exp: Date.now() / 1000 + 60 })).toString('base64url');
     const token = `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
     const { port } = server.address() as { port: number };
@@ -52,26 +64,6 @@ test('terminal tokens can not call methods', async () => {
     assert.equal((await call('projects.list', { folder: base }, 'terminal')).status, 401);
 });
 
-test('work on files needs a user, and a user without a running worker must sign in again', async () => {
-    assert.equal((await call('projects.list', { folder: base }, 'rpc', null)).status, 401);
-    assert.equal((await call('projects.list', { folder: base }, 'rpc', 'root')).status, 401);
-    assert.equal((await call('system.stats', {}, 'rpc', null)).status, 200);
-
-    worker.close();
-    await once(worker, 'close');
-    assert.equal((await call('projects.list', { folder: base })).status, 409);
-    worker.listen(join(sockets, `${me}.sock`));
-    await once(worker, 'listening');
-    assert.equal((await call('projects.list', { folder: base })).status, 200);
-});
-
-test('the login service is needed to sign in', async () => {
-    const { status, body } = await call('auth.verify', { username: me, password: 'x' });
-
-    assert.equal(status, 422);
-    assert.match(body.message!, /login service/);
-});
-
 test('projects are created and listed', async () => {
     const folder = (await call('folders.prepare', { folder: `${base}/work` })).body.result;
     assert.equal(folder, `${base}/work`);
@@ -85,13 +77,6 @@ test('unusable folders are refused', async () => {
     for (const folder of ['relative', '/', '/a,b', '/proc/nope']) {
         assert.equal((await call('folders.prepare', { folder })).status, 422, folder);
     }
-});
-
-test('containers that OwnShell did not create are refused', async () => {
-    assert.equal((await call('containers.stop', { names: ['ownshell-nginx-1'] })).status, 422);
-    assert.equal((await call('containers.remove', { name: '-f' })).status, 422);
-    assert.equal((await call('containers.create', { name: 'ownshell-env-a', image: '--privileged', folder: base })).status, 422);
-    assert.equal((await call('constructor')).status, 404);
 });
 
 test('folders can be browsed', async () => {
@@ -204,4 +189,64 @@ test('files can be uploaded and searched without leaving the project', async () 
     assert.equal((await run('upload', { path: 'image.bin', data })).status, 422);
     assert.equal((await run('upload', { path: '../out.bin', data })).status, 422);
     assert.deepEqual((await run('all', {})).body.result, ['image.bin']);
+});
+
+test('only the account itself, found by its own worker, proves a password', async () => {
+    assert.deepEqual((await call('auth.verify', { username: me.username, password: 'right' }, 'rpc', null)).body.result, { uid: me.uid, gid: me.gid, admin: true });
+
+    for (const [username, password] of [[me.username, 'wrong'], ['nobody-here', 'right'], ['bob', 'right']]) {
+        assert.equal((await call('auth.verify', { username, password }, 'rpc', null)).status, username === 'bob' ? 409 : 403, username);
+    }
+});
+
+test('wrong passwords lock the worker for a while', async () => {
+    const locked = new PasswordGate(me.username, async () => false);
+
+    for (let attempt = 0; attempt < 5; attempt++) {
+        assert.equal(await locked.verify('x'), false);
+    }
+
+    await assert.rejects(locked.verify('right'), /Too many/);
+});
+
+test('accounts are looked up live, with their rights', async () => {
+    assert.deepEqual((await call('account.get', { username: me.username }, 'rpc', null)).body.result, { uid: me.uid, gid: me.gid, admin: true });
+    admin = false;
+    assert.equal((await call('account.get', { username: me.username }, 'rpc', null)).body.result.admin, false);
+    assert.equal((await call('account.get', { username: 'nobody-here' }, 'rpc', null)).body.result, null);
+    admin = true;
+});
+
+test('work on files needs a known account, and the checks of passwords stay out of reach', async () => {
+    assert.equal((await call('projects.list', { folder: base }, 'rpc', null)).status, 401);
+    assert.equal((await call('projects.list', { folder: base }, 'rpc', 'nobody-here')).status, 401);
+    assert.equal((await call('auth.check', { password: 'right' })).status, 404);
+    assert.equal((await call('constructor')).status, 404);
+    assert.equal((await call('system.stats', {}, 'rpc', null)).status, 401);
+    assert.equal((await call('system.stats')).status, 200);
+});
+
+test('admin methods are refused to everyone else', async () => {
+    admin = false;
+
+    for (const method of ['network.status', 'users.list']) {
+        assert.equal((await call(method)).status, 403, method);
+    }
+
+    admin = true;
+    assert.deepEqual((await call('users.list')).body.result, [{ name: me.username, uid: me.uid, admin: true, ready: true }]);
+});
+
+test('a socket that another account made is not trusted, and a stopped worker is reported', async () => {
+    assert.equal((await call('projects.list', { folder: base }, 'rpc', 'bob')).status, 409);
+
+    worker.close();
+    await once(worker, 'close');
+    const stopped = await call('projects.list', { folder: base });
+    assert.equal(stopped.status, 409);
+    assert.match(stopped.body.message!, /systemctl --user start/);
+
+    worker.listen(join(sockets, `${me.username}.sock`));
+    await once(worker, 'listening');
+    assert.equal((await call('projects.list', { folder: base })).status, 200);
 });

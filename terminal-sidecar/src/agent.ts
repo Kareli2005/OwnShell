@@ -113,14 +113,13 @@ export class Chat {
 
     /** Put images in the message itself and name the place of every file. */
     private async withFiles(text: string, files: string[]): Promise<Exclude<SDKUserMessage['message']['content'], string>> {
-        const container = this.target.container ?? null;
         const content: Exclude<SDKUserMessage['message']['content'], string> = [];
         const paths: string[] = [];
 
         for (const name of files) {
-            paths.push(await this.uploads.path(container, this.target.cwd, this.id, name));
+            paths.push(await this.uploads.path(this.target.cwd, this.id, name));
 
-            const data = await this.uploads.read(container, this.target.cwd, this.id, name);
+            const data = await this.uploads.read(this.target.cwd, this.id, name);
             const type = imageType(data);
 
             if (type && data.length <= IMAGE_LIMIT) {
@@ -145,7 +144,7 @@ export class Chat {
             return false;
         }
 
-        return this.uploads.path(this.target.container ?? null, this.target.cwd, this.id, path.slice(path.lastIndexOf('/') + 1)).then((own) => own === path, () => false);
+        return this.uploads.path(this.target.cwd, this.id, path.slice(path.lastIndexOf('/') + 1)).then((own) => own === path, () => false);
     }
 
     async interrupt(): Promise<void> {
@@ -214,7 +213,7 @@ export class Chat {
     }
 
     private async load(): Promise<void> {
-        const file = await this.runtime.read(this.target.cwd, this.target.container ?? null, this.id);
+        const file = await this.runtime.read(this.target.cwd, this.id);
 
         if (file !== null) {
             this.saved = true;
@@ -236,11 +235,10 @@ export class Chat {
     }
 
     private async start(): Promise<void> {
-        const container = this.target.container ?? null;
-        const status = await this.runtime.status(container);
+        const status = await this.runtime.status();
 
         if (!status.installed) {
-            throw new Error('Claude Code is not installed in this environment.');
+            throw new Error('Claude Code is not installed for your account on the server.');
         }
 
         const queue: (SDKUserMessage | null)[] = [];
@@ -267,16 +265,14 @@ export class Chat {
             }
         }
 
-        void this.uploads.prepare(container, this.target.cwd).catch(() => {});
+        void this.uploads.prepare(this.target.cwd).catch(() => {});
 
         const query = this.run({
             prompt: input(),
             options: {
                 cwd: this.target.cwd,
                 env: agentEnvironment(),
-                ...(container
-                    ? { pathToClaudeCodeExecutable: 'claude', spawnClaudeCodeProcess: (options) => this.runtime.spawnIn(container, options) }
-                    : { pathToClaudeCodeExecutable: status.path! }),
+                pathToClaudeCodeExecutable: status.path!,
                 ...(this.saved ? { resume: this.id } : { sessionId: this.id }),
                 ...(this.model ? { model: this.model } : {}),
                 permissionMode: this.mode,
@@ -510,11 +506,6 @@ export class AgentManager {
         this.run = run;
     }
 
-    /** Whether any conversation is still kept. */
-    get busy(): boolean {
-        return this.chats.size > 0;
-    }
-
     attach(key: string, id: string, target: Target, listener: ChatListener): Chat {
         if (!isChatId(id)) {
             throw new Error('Unknown conversation.');
@@ -538,21 +529,21 @@ export class AgentManager {
     }
 
     /** Save a file for the next message of a conversation and return its new name. */
-    upload(container: string | null, cwd: string, chat: string, name: string, data: string): Promise<string> {
+    upload(cwd: string, chat: string, name: string, data: string): Promise<string> {
         if (!isChatId(chat)) {
             throw new Error('Unknown conversation.');
         }
 
-        return this.uploads.save(container, cwd, chat, name, data);
+        return this.uploads.save(cwd, chat, name, data);
     }
 
     /** Return an attached image for showing it on the page. */
-    async image(container: string | null, cwd: string, chat: string, name: string): Promise<{ type: string; data: string }> {
+    async image(cwd: string, chat: string, name: string): Promise<{ type: string; data: string }> {
         if (!isChatId(chat)) {
             throw new Error('Unknown conversation.');
         }
 
-        const data = await this.uploads.read(container, cwd, chat, name);
+        const data = await this.uploads.read(cwd, chat, name);
         const type = imageType(data);
 
         if (!type) {
@@ -563,24 +554,24 @@ export class AgentManager {
     }
 
     /** Return any attached file as base64 for previewing it on the page. */
-    async file(container: string | null, cwd: string, chat: string, name: string): Promise<{ data: string }> {
+    async file(cwd: string, chat: string, name: string): Promise<{ data: string }> {
         if (!isChatId(chat)) {
             throw new Error('Unknown conversation.');
         }
 
-        return { data: (await this.uploads.read(container, cwd, chat, name)).toString('base64') };
+        return { data: (await this.uploads.read(cwd, chat, name)).toString('base64') };
     }
 
     /** List the saved conversations of a project, newest first. */
-    async history(cwd: string, container: string | null): Promise<{ id: string; title: string; modified: number }[]> {
-        const files = (await this.runtime.sessions(cwd, container))
+    async history(cwd: string): Promise<{ id: string; title: string; modified: number }[]> {
+        const files = (await this.runtime.sessions(cwd))
             .filter(({ id }) => isChatId(id))
             .sort((first, second) => second.modified - first.modified)
             .slice(0, 50);
         const sessions = [];
 
         for (const { id, modified } of files) {
-            const title = titleOf(parseEntries((await this.runtime.read(cwd, container, id)) ?? ''));
+            const title = titleOf(parseEntries((await this.runtime.read(cwd, id)) ?? ''));
 
             if (title) {
                 sessions.push({ id, title, modified });
@@ -590,11 +581,11 @@ export class AgentManager {
         return sessions;
     }
 
-    closeIn(cwd: string, container: string | null): void {
+    closeIn(cwd: string): void {
         this.chats.forEach((chat, key) => {
             const { target } = chat;
 
-            if ((target.cwd === cwd || target.cwd.startsWith(`${cwd}/`)) && (target.container ?? null) === container) {
+            if (target.cwd === cwd || target.cwd.startsWith(`${cwd}/`)) {
                 chat.close();
                 this.chats.delete(key);
             }

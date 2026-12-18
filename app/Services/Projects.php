@@ -65,12 +65,7 @@ class Projects
     /** Rename a project folder. Its open terminals close. */
     public function rename(Environment $environment, string $name, string $to): void
     {
-        $this->agent->call('projects.rename', [
-            'folder' => $environment->folder,
-            'name' => $name,
-            'to' => $to,
-            'container' => $environment->container,
-        ]);
+        $this->agent->call('projects.rename', ['folder' => $environment->folder, 'name' => $name, 'to' => $to]);
     }
 
     /** Permanently erase a project folder. */
@@ -82,11 +77,7 @@ class Projects
             throw new AgentException('This folder holds the projects of an environment. Change that environment first.');
         }
 
-        $this->agent->call('projects.delete', [
-            'folder' => $environment->folder,
-            'name' => $name,
-            'container' => $environment->container,
-        ]);
+        $this->agent->call('projects.delete', ['folder' => $environment->folder, 'name' => $name]);
     }
 
     /** @return list<array{name: string, isRepository: bool, modifiedAt: int}> */

@@ -1,13 +1,15 @@
 <?php
 
 use App\Models\User;
+use App\Services\SetupCode;
+use Illuminate\Http\Client\Factory;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\RateLimiter;
 use Inertia\Testing\AssertableInertia as Assert;
 use Laravel\Fortify\Features;
 
 beforeEach(function () {
-    $this->owner = User::factory()->create(['username' => 'admin']);
+    $this->owner = User::factory()->withoutTwoFactor()->create(['username' => 'admin', 'uid' => 2000]);
     fakeServer(['admin' => '12345678', 'guest' => 'guest-pass', 'ana' => 'ana-pass'], admins: ['admin', 'ana']);
 });
 
@@ -17,15 +19,26 @@ test('login screen can be rendered', function () {
         ->where('settingUp', false));
 });
 
-test('users sign in with their account on the server and their worker is started', function () {
+test('users sign in with their account on the server', function () {
     $response = $this->post(route('login.store'), [
         'username' => 'Admin',
         'password' => '12345678',
+        'remember' => 'on',
     ]);
 
     $this->assertAuthenticatedAs($this->owner);
     $response->assertRedirect(route('dashboard', absolute: false));
-    Http::assertSent(fn ($request) => $request['method'] === 'auth.start' && $request['params']['username'] === 'admin');
+    expect(auth()->guard()->viaRemember())->toBeFalse();
+    Http::assertSent(fn ($request) => $request['method'] === 'auth.verify' && $request['params']['username'] === 'admin');
+});
+
+test('the account must still be the same one on the server', function () {
+    Http::swap(new Factory);
+    Http::fake(['*' => Http::response(['result' => ['uid' => 4242, 'gid' => 4242, 'admin' => true]])]);
+
+    $this->post(route('login.store'), ['username' => 'admin', 'password' => '12345678']);
+
+    $this->assertGuest();
 });
 
 test('users with two factor enabled are redirected to two factor challenge', function () {
@@ -37,7 +50,7 @@ test('users with two factor enabled are redirected to two factor challenge', fun
     ]);
 
     $user = $this->owner;
-    $user->forceFill(User::factory()->withTwoFactor()->raw(['username' => 'admin', 'uid' => $user->uid]))->save();
+    $user->forceFill(User::factory()->raw(['username' => 'admin', 'uid' => $user->uid]))->save();
 
     $response = $this->post(route('login'), [
         'username' => 'admin',
@@ -97,25 +110,47 @@ test('an email address can not be used to log in', function () {
     $this->assertGuest();
 });
 
-test('the first admin of the server to sign in sets up OwnShell', function () {
+test('the first admin of the server sets OwnShell up with the setup code', function () {
     User::query()->delete();
     User::factory()->create(['username' => 'old', 'uid' => null]);
+    $code = app(SetupCode::class)->create();
 
     $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('settingUp', true));
 
-    $this->post(route('login.store'), ['username' => 'ana', 'password' => 'ana-pass']);
+    $this->post(route('login.store'), ['username' => 'ana', 'password' => 'ana-pass', 'setup_code' => strtolower($code)]);
 
     $this->assertAuthenticated();
     expect(User::query()->pluck('username')->all())->toBe(['ana'])
-        ->and(User::query()->first()->is_admin)->toBeTrue();
+        ->and(app(SetupCode::class)->matches($code))->toBeFalse()
+        ->and(app(SetupCode::class)->needed())->toBeFalse();
 });
 
-test('an account outside the sudo group can not set up OwnShell', function () {
+test('without the right setup code nobody sets OwnShell up', function (?string $code) {
     User::query()->delete();
+    app(SetupCode::class)->create();
 
-    $this->post(route('login.store'), ['username' => 'guest', 'password' => 'guest-pass']);
+    $this->post(route('login.store'), ['username' => 'ana', 'password' => 'ana-pass', 'setup_code' => $code]);
 
     $this->assertGuest();
     expect(User::count())->toBe(0);
-    Http::assertNotSent(fn ($request) => $request['method'] === 'auth.start');
+    Http::assertNotSent(fn ($request) => $request['method'] === 'auth.verify');
+})->with([[null], ['AAAAA-BBBBB-CCCCC-DDDDD']]);
+
+test('an account outside the sudo group can not set up OwnShell', function () {
+    User::query()->delete();
+    $code = app(SetupCode::class)->create();
+
+    $this->post(route('login.store'), ['username' => 'guest', 'password' => 'guest-pass', 'setup_code' => $code]);
+
+    $this->assertGuest();
+    expect(User::count())->toBe(0);
+});
+
+test('a worker that is not running is reported to an allowed account', function () {
+    Http::swap(new Factory);
+    Http::fake(['*' => Http::response(['message' => 'Your OwnShell worker is not running on the server.'], 409)]);
+
+    $this->post(route('login.store'), ['username' => 'admin', 'password' => '12345678'])->assertSessionHasErrors('username');
+
+    $this->assertGuest();
 });

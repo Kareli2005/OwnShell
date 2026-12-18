@@ -12,7 +12,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
     Route::redirect('settings/security', '/settings#authentication')->middleware(RequirePassword::class)->name('settings.security');
     Route::patch('settings/account', [SettingsController::class, 'updateAccount'])->middleware('throttle:6,1')->name('settings.account');
 
-    Route::middleware('admin')->group(function () {
+    Route::middleware(['admin', 'two-factor'])->group(function () {
         Route::get('api/settings/network', [NetworkController::class, 'show'])->name('network.show');
         Route::put('settings/access/ips', [AccessController::class, 'updateIps'])->name('access.ips');
         Route::put('settings/access/location', [AccessController::class, 'updateLocation'])->name('access.location');

@@ -7,23 +7,26 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
 import { AgentManager } from '../src/agent.ts';
+import { PasswordGate } from '../src/password.ts';
 import { PtyManager } from '../src/ptyManager.ts';
 import { createServer, createWorkerServer } from '../src/server.ts';
 import { Workers } from '../src/workers.ts';
 
 const secret = 's'.repeat(32);
+const me = userInfo();
 const sockets = await mkdtemp(join(tmpdir(), 'ownshell-run-'));
-const workers = new Workers(sockets, join(sockets, '.login.sock'));
+const workers = new Workers(sockets);
+const accounts = (name: string) => (name === me.username ? { name, uid: me.uid, gid: me.gid, home: me.homedir, shell: '/bin/bash', admin: false } : null);
 
 test('a shell survives a reconnect and runs in the worker of the user', { timeout: 15_000 }, async () => {
     const manager = new PtyManager();
-    const worker = createWorkerServer(manager, new AgentManager());
-    worker.listen(join(sockets, `${userInfo().username}.sock`));
-    const server = createServer({ host: '127.0.0.1', port: 0, secret, workers });
+    const worker = createWorkerServer(manager, new AgentManager(), new PasswordGate(me.username, async () => false));
+    worker.listen(join(sockets, `${me.username}.sock`));
+    const server = createServer({ host: '127.0.0.1', port: 0, secret, workers, accounts });
     await once(server, 'listening');
     const { port } = server.address() as { port: number };
 
-    const claims = { aud: 'terminal', sub: 1, cwd: '/tmp', user: userInfo().username, exp: Date.now() / 1000 + 60 };
+    const claims = { aud: 'terminal', sub: 1, cwd: '/tmp', user: me.username, exp: Date.now() / 1000 + 60 };
     const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
     const token = `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
 
@@ -69,7 +72,7 @@ test('a shell survives a reconnect and runs in the worker of the user', { timeou
 });
 
 test('other origins and tokens without a user are refused', async () => {
-    const server = createServer({ host: '127.0.0.1', port: 0, secret, workers });
+    const server = createServer({ host: '127.0.0.1', port: 0, secret, workers, accounts });
     await once(server, 'listening');
     const { port } = server.address() as { port: number };
 

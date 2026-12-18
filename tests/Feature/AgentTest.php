@@ -10,7 +10,6 @@ beforeEach(function () {
     fakeAgent([
         'projects.list' => [['name' => 'demo', 'isRepository' => false, 'modifiedAt' => 1]],
         'agent.status' => ['installed' => true],
-        'containers.list' => [],
         'folders.prepare' => '/srv/work',
     ]);
     $this->actingAs(User::factory()->create());
@@ -33,7 +32,7 @@ test('a token is signed for the agent in the project folder', function () {
     $token = $this->postJson(route('agent.token', [1, 'demo']))->assertOk()->json('result');
     $claims = json_decode(base64_decode(strtr(explode('.', $token)[0], '-_', '+/')), true);
 
-    expect($claims)->toMatchArray(['aud' => 'agent', 'cwd' => '/srv/work/demo', 'container' => null]);
+    expect($claims)->toMatchArray(['aud' => 'agent', 'cwd' => '/srv/work/demo']);
 });
 
 test('the agent of an environment can be chosen', function () {

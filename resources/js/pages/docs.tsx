@@ -8,22 +8,22 @@ import {
     Rocket,
     Settings,
     Terminal,
-} from "lucide-react";
-import { Code, Doc } from "@/components/docs/doc";
-import TabbedPage from "@/layouts/page/tabbed-page";
+} from 'lucide-react';
+import { Code, Doc } from '@/components/docs/doc';
+import TabbedPage from '@/layouts/page/tabbed-page';
 
 const shortcuts = [
-    ["Ctrl + S", "Save the file"],
-    ["Ctrl + P", "Open a file by name"],
-    ["Ctrl + B", "Show or hide the files"],
-    ["Alt + G", "Show source control"],
-    ["Ctrl + `", "Show or hide the terminal"],
-    ["Alt + N", "New file"],
-    ["Alt + W", "Close the tab"],
-    ["Alt + [ and Alt + ]", "Previous and next tab"],
-    ["F2", "Rename the selected file"],
-    ["Delete", "Delete the selected file"],
-    ["F1", "All editor commands"],
+    ['Ctrl + S', 'Save the file'],
+    ['Ctrl + P', 'Open a file by name'],
+    ['Ctrl + B', 'Show or hide the files'],
+    ['Alt + G', 'Show source control'],
+    ['Ctrl + `', 'Show or hide the terminal'],
+    ['Alt + N', 'New file'],
+    ['Alt + W', 'Close the tab'],
+    ['Alt + [ and Alt + ]', 'Previous and next tab'],
+    ['F2', 'Rename the selected file'],
+    ['Delete', 'Delete the selected file'],
+    ['F1', 'All editor commands'],
 ];
 
 export default function Docs() {
@@ -33,8 +33,8 @@ export default function Docs() {
             description="How to use OwnShell"
             tabs={[
                 {
-                    id: "start",
-                    title: "Getting started",
+                    id: 'start',
+                    title: 'Getting started',
                     icon: Rocket,
                     content: (
                         <>
@@ -50,28 +50,37 @@ export default function Docs() {
                                     device.
                                 </p>
                                 <p>
-                                    Everything is organised around{" "}
+                                    Everything is organised around{' '}
                                     <strong>projects</strong>. A project is a
-                                    folder that lives in an{" "}
-                                    <strong>environment</strong>: either the
-                                    server itself or a Docker container.
+                                    folder that lives in an{' '}
+                                    <strong>environment</strong>: a folder on
+                                    the server. You work in it with the
+                                    permissions of your own account.
                                 </p>
                             </Doc>
                             <Doc title="First steps">
                                 <ol>
                                     <li>
                                         Sign in with an account of the server
-                                        that is in the sudo group. The first
-                                        sign-in becomes the admin.
+                                        that is in the sudo group, and the setup
+                                        code that the install script printed.
+                                        Admins are the accounts in the sudo
+                                        group.
+                                    </li>
+                                    <li>
+                                        Turn on two-factor login. Admins need it
+                                        to use anything else.
                                     </li>
                                     <li>
                                         Allow other accounts of the server on
-                                        Settings, Users.
+                                        Settings, Users. Each of them runs{' '}
+                                        <code>sh scripts/join.sh</code> once on
+                                        the server to start their own worker.
                                     </li>
                                     <li>
                                         Create a project on the Projects page,
-                                        or add a Docker environment first on the
-                                        Environments page.
+                                        or add an environment first on the
+                                        Environments page (admins only).
                                     </li>
                                     <li>
                                         Open the project in the IDE or the agent
@@ -91,7 +100,7 @@ export default function Docs() {
                                 </p>
                                 <Code>sudo sh scripts/setup.sh</Code>
                                 <p>
-                                    It prints the address, for example{" "}
+                                    It prints the address, for example{' '}
                                     <code>http://SERVER-IP:8080</code>. To
                                     update, run the same command again and then:
                                 </p>
@@ -100,11 +109,11 @@ export default function Docs() {
                                     build
                                 </Code>
                                 <p>
-                                    To install with a domain, run{" "}
+                                    To install with a domain, run{' '}
                                     <code>
                                         sudo sh scripts/setup.sh your.domain
                                     </code>
-                                    . More detail is in{" "}
+                                    . More detail is in{' '}
                                     <code>docs/SETUP.md</code>.
                                 </p>
                             </Doc>
@@ -112,8 +121,8 @@ export default function Docs() {
                     ),
                 },
                 {
-                    id: "dashboard",
-                    title: "Dashboard",
+                    id: 'dashboard',
+                    title: 'Dashboard',
                     icon: LayoutGrid,
                     content: (
                         <Doc
@@ -139,8 +148,8 @@ export default function Docs() {
                     ),
                 },
                 {
-                    id: "projects",
-                    title: "Projects",
+                    id: 'projects',
+                    title: 'Projects',
                     icon: FolderGit2,
                     content: (
                         <>
@@ -156,9 +165,9 @@ export default function Docs() {
                                         dashes and underscores.
                                     </li>
                                     <li>
-                                        Open a project in the{" "}
+                                        Open a project in the{' '}
                                         <strong>IDE</strong> or, when the
-                                        environment has an agent, in the{" "}
+                                        environment has an agent, in the{' '}
                                         <strong>agent</strong>.
                                     </li>
                                     <li>
@@ -167,7 +176,7 @@ export default function Docs() {
                                     </li>
                                     <li>
                                         Delete erases the folder permanently. By
-                                        default you must type{" "}
+                                        default you must type{' '}
                                         <code>delete-name</code> to confirm.
                                     </li>
                                     <li>
@@ -187,8 +196,8 @@ export default function Docs() {
                     ),
                 },
                 {
-                    id: "environments",
-                    title: "Environments",
+                    id: 'environments',
+                    title: 'Environments',
                     icon: Container,
                     content: (
                         <>
@@ -199,28 +208,21 @@ export default function Docs() {
                                 <ul>
                                     <li>
                                         A new install has one environment: the
-                                        server itself. Its projects are in{" "}
+                                        server itself. Its projects are in{' '}
                                         <code>/projects-name</code>.
                                     </li>
                                     <li>
-                                        Docker environments run in a container
-                                        from the image you choose. Their
-                                        projects folder is shown as{" "}
-                                        <code>/projects</code> inside it.
-                                    </li>
-                                    <li>
-                                        Start and stop them one by one or select
-                                        several and use the bulk actions. The
-                                        status refreshes by itself.
+                                        Admins add more environments: named
+                                        folders that they can create with their
+                                        own permissions.
                                     </li>
                                 </ul>
                             </Doc>
                             <Doc title="Changing an environment">
                                 <ul>
                                     <li>
-                                        Changing the projects folder replaces
-                                        the container. Anything installed inside
-                                        it is lost; project files are kept.
+                                        Changing the projects folder keeps the
+                                        project files where they are.
                                     </li>
                                     <li>
                                         Deleting an environment erases its
@@ -239,8 +241,8 @@ export default function Docs() {
                     ),
                 },
                 {
-                    id: "ide",
-                    title: "IDE",
+                    id: 'ide',
+                    title: 'IDE',
                     icon: Code2,
                     content: (
                         <>
@@ -305,8 +307,8 @@ export default function Docs() {
                     ),
                 },
                 {
-                    id: "terminal",
-                    title: "Terminal",
+                    id: 'terminal',
+                    title: 'Terminal',
                     icon: Terminal,
                     content: (
                         <Doc
@@ -315,10 +317,10 @@ export default function Docs() {
                         >
                             <ul>
                                 <li>
-                                    Show or hide it in the IDE with{" "}
+                                    Show or hide it in the IDE with{' '}
                                     <code>Ctrl + `</code>. It starts in the
-                                    project folder, on the server or inside the
-                                    Docker container.
+                                    project folder, running as your own account
+                                    on the server.
                                 </li>
                                 <li>
                                     Each connection needs a short-lived token
@@ -326,12 +328,7 @@ export default function Docs() {
                                     be reached without logging in.
                                 </li>
                                 <li>
-                                    A Docker environment must be running. If it
-                                    is stopped, start it on the Environments
-                                    page.
-                                </li>
-                                <li>
-                                    The owner can turn new terminal connections
+                                    An admin can turn new terminal connections
                                     off in Settings → Features.
                                 </li>
                             </ul>
@@ -339,8 +336,8 @@ export default function Docs() {
                     ),
                 },
                 {
-                    id: "agent",
-                    title: "Agent",
+                    id: 'agent',
+                    title: 'Agent',
                     icon: Bot,
                     content: (
                         <>
@@ -399,8 +396,8 @@ export default function Docs() {
                     ),
                 },
                 {
-                    id: "settings",
-                    title: "Settings",
+                    id: 'settings',
+                    title: 'Settings',
                     icon: Settings,
                     content: (
                         <>
@@ -418,9 +415,17 @@ export default function Docs() {
                                     </li>
                                     <li>
                                         Admins choose on Users which accounts
-                                        may sign in and who else is an admin.
-                                        Only admins manage environments, users,
-                                        network, features and access rules.
+                                        may sign in. Who is an admin is decided
+                                        by the sudo group of the server, so
+                                        removing someone from the group ends
+                                        their admin rights. Only admins manage
+                                        environments, users, network, features
+                                        and access rules.
+                                    </li>
+                                    <li>
+                                        Nothing runs as root. Every account
+                                        works through a worker that runs under
+                                        its own account.
                                     </li>
                                 </ul>
                             </Doc>
@@ -465,8 +470,8 @@ export default function Docs() {
                                         terminal connections.
                                     </li>
                                     <li>
-                                        <strong>Confirm before deleting</strong>{" "}
-                                        asks you to type{" "}
+                                        <strong>Confirm before deleting</strong>{' '}
+                                        asks you to type{' '}
                                         <code>delete-name</code>. When off, one
                                         click deletes permanently.
                                     </li>
@@ -491,8 +496,8 @@ sudo docker compose exec -u dev app php artisan ownshell:reset-account`}
                     ),
                 },
                 {
-                    id: "shortcuts",
-                    title: "Tips",
+                    id: 'shortcuts',
+                    title: 'Tips',
                     icon: Keyboard,
                     content: (
                         <Doc title="Tips">
@@ -507,12 +512,12 @@ sudo docker compose exec -u dev app php artisan ownshell:reset-account`}
                                     folders. See <code>docs/SETUP.md</code>.
                                 </li>
                                 <li>
-                                    Automatic updates can be set up with{" "}
+                                    Automatic updates can be set up with{' '}
                                     <code>scripts/deploy.sh</code> and cron.
                                 </li>
                                 <li>
                                     Behind a proxy other than Cloudflare, change
-                                    the trusted ranges in{" "}
+                                    the trusted ranges in{' '}
                                     <code>docker/proxy/nginx.conf</code>.
                                 </li>
                             </ul>

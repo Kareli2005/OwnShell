@@ -22,12 +22,14 @@ import { settings } from '@/routes';
 type Props = {
     account: AccountProps;
     admin: boolean;
+    needsTwoFactor: boolean;
     features: Feature[];
 } & AuthenticationProps;
 
 export default function Settings({
     account,
     admin,
+    needsTwoFactor,
     features,
     twoFactor,
     access,
@@ -63,7 +65,19 @@ export default function Settings({
                     title: 'Authentication',
                     icon: ShieldCheck,
                     content: (
-                        <Authentication twoFactor={twoFactor} access={access} />
+                        <>
+                            {needsTwoFactor && (
+                                <p className="rounded-lg border border-amber-500/50 bg-amber-500/10 p-4 text-sm">
+                                    You are an admin, so two-factor login is
+                                    required. Turn it on below to unlock the
+                                    rest of OwnShell.
+                                </p>
+                            )}
+                            <Authentication
+                                twoFactor={twoFactor}
+                                access={access}
+                            />
+                        </>
                     ),
                 },
                 ...(admin ? adminTabs : []),

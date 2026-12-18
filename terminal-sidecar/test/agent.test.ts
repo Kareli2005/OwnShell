@@ -181,17 +181,17 @@ test('sends attached files and shows them again later', async () => {
         const manager = new AgentManager(new FakeRuntime(), fakeQuery(seen));
         const chat = manager.attach('key', ID, { cwd: CWD }, () => {});
         const png = Buffer.from('\x89PNG\r\n\x1a\n....', 'latin1');
-        const image = await manager.upload(null, CWD, ID, 'a b.png', png.toString('base64'));
-        const text = await manager.upload(null, CWD, ID, '../../x\n"$(id)".txt', Buffer.from('hi').toString('base64'));
-        const path = await new Uploads().path(null, CWD, ID, text);
+        const image = await manager.upload(CWD, ID, 'a b.png', png.toString('base64'));
+        const text = await manager.upload(CWD, ID, '../../x\n"$(id)".txt', Buffer.from('hi').toString('base64'));
+        const path = await new Uploads().path(CWD, ID, text);
 
         assert.match(image, /^[0-9a-f]{8}-a b\.png$/);
         assert.ok(path.startsWith(`${UPLOADS}/chats/${ID}/`) && !text.includes('/'));
         assert.ok((await stat(`${UPLOADS}/files`)).isDirectory());
-        assert.deepEqual(await manager.image(null, CWD, ID, image), { type: 'image/png', data: png.toString('base64') });
-        await assert.rejects(manager.image(null, CWD, ID, text), /not an image/);
-        assert.deepEqual(await manager.file(null, CWD, ID, text), { data: Buffer.from('hi').toString('base64') });
-        await assert.rejects(manager.image(null, CWD, ID, '../secret'), /Unknown/);
+        assert.deepEqual(await manager.image(CWD, ID, image), { type: 'image/png', data: png.toString('base64') });
+        await assert.rejects(manager.image(CWD, ID, text), /not an image/);
+        assert.deepEqual(await manager.file(CWD, ID, text), { data: Buffer.from('hi').toString('base64') });
+        await assert.rejects(manager.image(CWD, ID, '../secret'), /Unknown/);
 
         await chat.send('look', [image, text]);
         await tick();
@@ -221,5 +221,5 @@ test('refuses ids that are not conversation ids', () => {
 test('files over 30 MB are refused', async () => {
     const big = Buffer.alloc(30 * 1024 * 1024 + 1).toString('base64');
 
-    await assert.rejects(new Uploads().save(null, CWD, ID, 'big.bin', big), /30 MB/);
+    await assert.rejects(new Uploads().save(CWD, ID, 'big.bin', big), /30 MB/);
 });

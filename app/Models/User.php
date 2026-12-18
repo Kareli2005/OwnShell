@@ -17,7 +17,6 @@ use Laravel\Fortify\TwoFactorAuthenticatable;
  * @property int $id
  * @property string $name
  * @property string $username
- * @property bool $is_admin
  * @property int|null $uid
  * @property string $email
  * @property Carbon|null $email_verified_at
@@ -45,7 +44,7 @@ class User extends Authenticatable implements PasskeyUser
     {
         return [
             'email_verified_at' => 'datetime',
-            'is_admin' => 'boolean',
+            'uid' => 'integer',
             'password' => 'hashed',
             'two_factor_confirmed_at' => 'datetime',
         ];

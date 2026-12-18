@@ -7,16 +7,16 @@ use RuntimeException;
 
 class TerminalTokenService
 {
-    /** Create a token that opens a shell in one folder as a user of the server, optionally inside a container. */
-    public function terminal(User $user, string $cwd, ?string $container): string
+    /** Create a token that opens a shell in one folder as a user of the server. */
+    public function terminal(User $user, string $cwd): string
     {
-        return $this->sign(['aud' => 'terminal', 'sub' => $user->id, 'user' => $user->username, 'cwd' => $cwd, 'container' => $container]);
+        return $this->sign(['aud' => 'terminal', 'sub' => $user->id, 'user' => $user->username, 'cwd' => $cwd]);
     }
 
     /** Create a token that talks to the coding agent in one folder as a user of the server. */
-    public function agent(User $user, string $cwd, ?string $container): string
+    public function agent(User $user, string $cwd): string
     {
-        return $this->sign(['aud' => 'agent', 'sub' => $user->id, 'user' => $user->username, 'cwd' => $cwd, 'container' => $container]);
+        return $this->sign(['aud' => 'agent', 'sub' => $user->id, 'user' => $user->username, 'cwd' => $cwd]);
     }
 
     /** Create a token for a request to the service on the server, made for a user when one is given. */

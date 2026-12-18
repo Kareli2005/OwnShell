@@ -54,13 +54,13 @@ test('a project can be deleted', function () {
         ->assertRedirect(route('projects.index'));
 
     Http::assertSent(fn ($request) => $request['method'] === 'projects.delete'
-        && $request['params'] === ['folder' => '/srv/work', 'name' => 'demo', 'container' => null]);
+        && $request['params'] === ['folder' => '/srv/work', 'name' => 'demo']);
 });
 
 test('guests can not delete projects', function () {
     $this->delete(route('projects.destroy', [1, 'demo']))->assertRedirect(route('login'));
 
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($request) => ! in_array($request['method'], ['account.get'], true));
 });
 
 test('a project can be renamed', function () {
@@ -69,7 +69,7 @@ test('a project can be renamed', function () {
         ->assertRedirect(route('projects.index'));
 
     Http::assertSent(fn ($request) => $request['method'] === 'projects.rename'
-        && $request['params'] === ['folder' => '/srv/work', 'name' => 'demo', 'to' => 'renamed', 'container' => null]);
+        && $request['params'] === ['folder' => '/srv/work', 'name' => 'demo', 'to' => 'renamed']);
 });
 
 test('a project can not be renamed out of its folder', function () {
@@ -77,7 +77,7 @@ test('a project can not be renamed out of its folder', function () {
         ->put(route('projects.update', [1, 'demo']), ['name' => '../out'])
         ->assertSessionHasErrors('name');
 
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($request) => ! in_array($request['method'], ['account.get'], true));
 });
 
 test('deleting needs the typed confirmation unless it is turned off', function () {
@@ -85,18 +85,18 @@ test('deleting needs the typed confirmation unless it is turned off', function (
 
     $this->delete(route('projects.destroy', [1, 'demo']))->assertSessionHasErrors('confirmation');
     $this->delete(route('projects.destroy', [1, 'demo']), ['confirmation' => 'demo'])->assertSessionHasErrors('confirmation');
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($request) => ! in_array($request['method'], ['account.get'], true));
 
     $this->put(route('settings.features', 'confirm_delete'), ['enabled' => false]);
     $this->delete(route('projects.destroy', [1, 'demo']))->assertSessionHasNoErrors();
 });
 
 test('a project holding another environment can not be deleted', function () {
-    Environment::query()->create(['name' => 'Inside', 'type' => 'docker', 'image' => 'node:22', 'container' => 'ownshell-env-inside', 'folder' => '/srv/work/demo/sub']);
+    Environment::query()->create(['name' => 'Inside', 'folder' => '/srv/work/demo/sub']);
 
     $this->actingAs(User::factory()->create())
         ->delete(route('projects.destroy', [1, 'demo']), ['confirmation' => 'delete-demo'])
         ->assertSessionHasErrors('delete');
 
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($request) => ! in_array($request['method'], ['account.get'], true));
 });

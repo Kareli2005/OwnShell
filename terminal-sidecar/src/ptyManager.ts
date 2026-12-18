@@ -1,14 +1,12 @@
 import { existsSync } from 'node:fs';
 import { spawn, type IPty } from 'node-pty';
-import { execAs } from './containers.ts';
-import type { Identity } from './users.ts';
 
 export type Listener = {
     output(data: string): void;
     exit(code: number): void;
 };
 
-export type Target = { cwd: string; container?: string | null };
+export type Target = { cwd: string };
 
 type Session = {
     pty: IPty;
@@ -20,29 +18,16 @@ type Session = {
 
 const BUFFER_LIMIT = 200_000;
 
-function execArguments(container: string, cwd: string, user?: Identity): string[] {
-    const shell = 'command -v bash >/dev/null && exec bash -l; exec sh -l';
-
-    return ['exec', '-it', ...execAs(container, user), '-e', 'TERM=xterm-256color', '-w', cwd, container, 'sh', '-c', shell];
-}
-
 /** Keeps shells alive while browsers attach and detach. */
 export class PtyManager {
     private sessions = new Map<string, Session>();
 
     private shell: string;
     private idleTtl: number;
-    private user?: Identity;
 
-    /** With a user, only shells in containers are opened, running as that user. */
-    constructor(shell = '/bin/bash', idleTtl = 24 * 60 * 60 * 1000, user?: Identity) {
+    constructor(shell = '/bin/bash', idleTtl = 24 * 60 * 60 * 1000) {
         this.shell = shell;
         this.idleTtl = idleTtl;
-        this.user = user;
-    }
-
-    get size(): number {
-        return this.sessions.size;
     }
 
     /** Join an existing session or start one, replaying recent output. */
@@ -75,10 +60,14 @@ export class PtyManager {
         session.timer = setTimeout(() => session.pty.kill('SIGHUP'), this.idleTtl);
     }
 
-    /** Close the shells that were opened in one project. */
-    closeIn(cwd: string, container: string | null): void {
+    get size(): number {
+        return this.sessions.size;
+    }
+
+    /** Close the shells that were opened in one folder. */
+    closeIn(cwd: string): void {
         this.sessions.forEach(({ pty, target }) => {
-            if ((target.cwd === cwd || target.cwd.startsWith(`${cwd}/`)) && (target.container ?? null) === container) {
+            if (target.cwd === cwd || target.cwd.startsWith(`${cwd}/`)) {
                 pty.kill('SIGHUP');
             }
         });
@@ -89,21 +78,16 @@ export class PtyManager {
     }
 
     private create(key: string, target: Target, cols: number, rows: number): Session {
-        const { cwd, container } = target;
+        const { cwd } = target;
 
-        if (!container && this.user) {
-            throw new Error('Shells on the server are opened by the service of the user.');
-        }
-
-        if (!container && !existsSync(cwd)) {
+        if (!existsSync(cwd)) {
             throw new Error(`Folder ${cwd} does not exist on the server.`);
         }
 
         const { HOME, USER, PATH, LANG } = process.env;
-        const [file, args] = container ? ['docker', execArguments(container, cwd, this.user)] : [this.shell, ['-l']];
-        const pty = spawn(file, args, {
+        const pty = spawn(this.shell, ['-l'], {
             name: 'xterm-256color',
-            cwd: container ? '/' : cwd,
+            cwd,
             cols,
             rows,
             env: { HOME, USER, PATH, LANG, TERM: 'xterm-256color' },

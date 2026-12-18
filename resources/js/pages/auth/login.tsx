@@ -2,7 +2,6 @@ import { Form, Head } from '@inertiajs/react';
 import InputError from '@/components/input-error';
 import PasswordInput from '@/components/password-input';
 import { Button } from '@/components/ui/button';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
@@ -41,6 +40,24 @@ export default function Login({ status, settingUp }: Props) {
                                 <InputError message={errors.username} />
                             </div>
 
+                            {settingUp && (
+                                <div className="grid gap-2">
+                                    <Label htmlFor="setup_code">
+                                        Setup code
+                                    </Label>
+                                    <Input
+                                        id="setup_code"
+                                        type="text"
+                                        name="setup_code"
+                                        required
+                                        autoComplete="off"
+                                        tabIndex={3}
+                                        placeholder="Printed by the setup script"
+                                    />
+                                    <InputError message={errors.setup_code} />
+                                </div>
+                            )}
+
                             <div className="grid gap-2">
                                 <div className="flex items-center">
                                     <Label htmlFor="password">Password</Label>
@@ -54,15 +71,6 @@ export default function Login({ status, settingUp }: Props) {
                                     placeholder="Password"
                                 />
                                 <InputError message={errors.password} />
-                            </div>
-
-                            <div className="flex items-center space-x-3">
-                                <Checkbox
-                                    id="remember"
-                                    name="remember"
-                                    tabIndex={3}
-                                />
-                                <Label htmlFor="remember">Remember me</Label>
                             </div>
 
                             <Button
@@ -82,7 +90,7 @@ export default function Login({ status, settingUp }: Props) {
 
             <p className="text-center text-sm text-muted-foreground">
                 {settingUp
-                    ? 'The first sign-in sets up OwnShell: use an account of this server that is in the sudo group. It becomes the admin.'
+                    ? 'The first sign-in sets up OwnShell. Use an account of this server that is in the sudo group, and the setup code that the install script printed. Get a new one with: php artisan ownshell:setup-code'
                     : 'Use your account on this server. An admin has to allow it first.'}
             </p>
 

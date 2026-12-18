@@ -31,14 +31,17 @@ export function lookupUser(name: string): Identity | null {
     return USERNAME.test(name) ? parse(getent('passwd', name).trim()) : null;
 }
 
-/** The members of the admin groups, and those groups' ids as `#gid`. */
-function adminMembers(): Set<string> {
+/** The members of the admin groups, and those groups' ids as `#gid`. A group that does not exist is skipped. */
+export function adminMembers(read: (group: string) => string = (group) => getent('group', group)): Set<string> {
     const members = new Set<string>();
 
-    for (const line of getent('group', ...ADMIN_GROUPS).split('\n')) {
-        const [, , gid, list = ''] = line.split(':');
-        list.split(',').filter(Boolean).forEach((name) => members.add(name));
-        members.add(`#${gid}`);
+    for (const group of ADMIN_GROUPS) {
+        const [, , gid, list = ''] = read(group).trim().split(':');
+
+        if (gid) {
+            members.add(`#${gid}`);
+            list.split(',').filter(Boolean).forEach((name) => members.add(name));
+        }
     }
 
     return members;
@@ -54,4 +57,13 @@ export function listUsers(): SystemUser[] {
         .filter(canSignIn)
         .map((user) => ({ ...user, admin: admins.has(user.name) || admins.has(`#${user.gid}`) }))
         .sort((a, b) => a.name.localeCompare(b.name));
+}
+
+export type Account = { uid: number; gid: number; admin: boolean };
+
+/** The account behind a username when it may use OwnShell, with its rights as they are on the server now. */
+export function accountOf(name: string): (Account & Identity) | null {
+    const user = lookupUser(name);
+
+    return canSignIn(user) ? { ...user, admin: adminMembers().has(user.name) || adminMembers().has(`#${user.gid}`) } : null;
 }

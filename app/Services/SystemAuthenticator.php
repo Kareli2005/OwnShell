@@ -15,33 +15,67 @@ class SystemAuthenticator
 
     private const WRONG = 'Wrong username or password.';
 
-    public function __construct(private ServerAgent $agent) {}
+    public function __construct(private ServerAgent $agent, private SetupCode $setup) {}
 
-    /** Sign in with an account of the server; the first admin of the server to sign in sets up OwnShell. */
-    public function attempt(string $username, string $password): ?User
+    /**
+     * Sign in with an account of the server. Only accounts that an admin allowed get in; the first sign-in
+     * of an admin of the server, with the setup code, sets OwnShell up. A failure always takes the same time.
+     */
+    public function attempt(string $username, string $password, ?string $code = null): ?User
     {
-        $username = Str::lower($username);
+        $started = microtime(true);
+        $user = $this->check(Str::lower($username), $password, $code);
 
+        if ($user === null) {
+            $wait = (float) config('ownshell.auth.min_seconds') - (microtime(true) - $started);
+            usleep((int) (max(0, $wait) * 1_000_000));
+        }
+
+        return $user;
+    }
+
+    /** Whether the password of an account that is signed in is still right. */
+    public function confirm(User $user, ?string $password): bool
+    {
+        $account = $password === null || $password === '' ? null : $this->verify($user->username, $password);
+
+        return $account !== null && $account['uid'] === $user->uid;
+    }
+
+    private function check(string $username, string $password, ?string $code): ?User
+    {
         if (! preg_match(self::USERNAME, $username) || $password === '') {
             return null;
         }
 
-        if (! $this->settingUp()) {
-            $user = User::query()->where('username', $username)->whereNotNull('uid')->first();
+        $settingUp = $this->setup->needed();
+        $user = User::query()->where('username', $username)->whereNotNull('uid')->first();
 
-            return $user && $this->start($user->username, $password) ? $user : null;
-        }
-
-        $account = $this->ask('auth.verify', $username, $password);
-
-        if (! $account || ! $account['admin']) {
+        if (($settingUp && ! $this->setup->matches($code)) || (! $settingUp && ! $user)) {
             return null;
         }
 
-        $user = Cache::lock('first-admin', 10)->block(5, function () use ($username, $account) {
-            abort_unless($this->settingUp(), 403, 'OwnShell was set up meanwhile. Sign in again.');
+        $account = $this->verify($username, $password);
 
-            return DB::transaction(function () use ($username, $account) {
+        if ($account === null) {
+            return null;
+        }
+
+        if (! $settingUp) {
+            return $account['uid'] === $user->uid ? $user : null;
+        }
+
+        return $account['admin'] ? $this->createFirstAdmin($username, $account['uid']) : null;
+    }
+
+    private function createFirstAdmin(string $username, int $uid): ?User
+    {
+        return Cache::lock('first-admin', 10)->block(5, function () use ($username, $uid) {
+            if (! $this->setup->needed()) {
+                return null;
+            }
+
+            return DB::transaction(function () use ($username, $uid) {
                 $user = User::query()->where('username', $username)->first() ?? new User;
                 User::query()->whereNull('uid')->whereKeyNot($user->getKey())->delete();
 
@@ -50,39 +84,20 @@ class SystemAuthenticator
                     'name' => $user->name ?? $username,
                     'email' => $user->email ?? $username.'@ownshell.local',
                     'email_verified_at' => $user->email_verified_at ?? now(),
-                    'uid' => $account['uid'],
-                    'is_admin' => true,
+                    'uid' => $uid,
                 ])->save();
+                $this->setup->forget();
 
                 return $user;
             });
         });
-
-        return $this->start($username, $password) ? $user : null;
-    }
-
-    /** Whether the password of an account that already signed in is still right. */
-    public function confirm(User $user, ?string $password): bool
-    {
-        return $password !== null && $password !== '' && $this->ask('auth.verify', $user->username, $password) !== null;
-    }
-
-    /** Whether nobody has signed in with an account of the server yet. */
-    public function settingUp(): bool
-    {
-        return User::query()->whereNotNull('uid')->doesntExist();
-    }
-
-    private function start(string $username, string $password): bool
-    {
-        return $this->ask('auth.start', $username, $password) !== null;
     }
 
     /** @return array{uid: int, gid: int, admin: bool}|null */
-    private function ask(string $method, string $username, string $password): ?array
+    private function verify(string $username, string $password): ?array
     {
         try {
-            return $this->agent->call($method, ['username' => $username, 'password' => $password]);
+            return $this->agent->call('auth.verify', ['username' => $username, 'password' => $password]);
         } catch (AgentException $exception) {
             if ($exception->getMessage() === self::WRONG) {
                 return null;

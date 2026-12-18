@@ -17,7 +17,7 @@ class UserController extends Controller
 {
     public function __construct(private ServerAgent $agent) {}
 
-    /** The accounts of the server and whether each may sign in to OwnShell. */
+    /** The accounts of the server, whether each may sign in to OwnShell and whether it has started its worker. */
     public function index(Request $request): JsonResponse
     {
         try {
@@ -26,22 +26,22 @@ class UserController extends Controller
             return response()->json(['message' => $exception->getMessage()], 422);
         }
 
-        $users = User::query()->whereNotNull('uid')->get()->keyBy('username');
+        $allowed = User::query()->whereNotNull('uid')->pluck('uid', 'username');
 
         return response()->json(['result' => $accounts->map(fn (array $account) => [
             'name' => $account['name'],
             'uid' => $account['uid'],
             'sudo' => $account['admin'],
-            'allowed' => $users->has($account['name']),
-            'admin' => (bool) $users->get($account['name'])?->is_admin,
+            'ready' => $account['ready'],
+            'allowed' => $allowed->get($account['name']) === $account['uid'],
             'self' => $account['name'] === $request->user()->username,
         ])->values()]);
     }
 
-    /** Let an account of the server sign in, make it an admin, or take its access away. */
+    /** Let an account of the server sign in, or take its access away. Who is an admin is decided on the server. */
     public function update(Request $request, string $username): RedirectResponse
     {
-        $data = $request->validate(['allowed' => ['required', 'boolean'], 'admin' => ['required', 'boolean']]);
+        $data = $request->validate(['allowed' => ['required', 'boolean']]);
 
         if ($username === $request->user()->username) {
             throw ValidationException::withMessages(['user' => 'You can not change your own access.']);
@@ -60,8 +60,6 @@ class UserController extends Controller
                 $user->delete();
             }
 
-            rescue(fn () => $this->agent->call('users.close', ['username' => $username]), report: false);
-
             return $this->saved("$username can no longer sign in.");
         }
 
@@ -71,13 +69,12 @@ class UserController extends Controller
             'email' => $user->email ?? $username.'@ownshell.local',
             'email_verified_at' => $user->email_verified_at ?? now(),
             'uid' => $account['uid'],
-            'is_admin' => $data['admin'],
         ])->save();
 
-        return $this->saved($data['admin'] ? "$username is an admin." : "$username can sign in.");
+        return $this->saved("$username can sign in.");
     }
 
-    /** @return list<array{name: string, uid: int, admin: bool}> */
+    /** @return list<array{name: string, uid: int, admin: bool, ready: bool}> */
     private function accounts(): array
     {
         return $this->agent->call('users.list') ?? [];

@@ -24,6 +24,7 @@ deploy() {
     service=ownshell-terminal-$(sed -n 's/^OWNSHELL_INSTANCE=//p' .env | tail -n 1)
     pid=$(systemctl show -p MainPID --value "$service")
     [ "${pid:-0}" = 0 ] || kill "$pid"
+    XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user try-restart "ownshell-worker-${service#ownshell-terminal-}" 2>/dev/null || true
   fi
 
   echo "$target" > "$marker"

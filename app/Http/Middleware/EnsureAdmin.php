@@ -2,16 +2,21 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Accounts;
 use Closure;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\Response;
 
 class EnsureAdmin
 {
-    /** Let only admins of OwnShell through. */
+    public function __construct(private Accounts $accounts) {}
+
+    /** Let only accounts through that are in the admin group of the server right now. */
     public function handle(Request $request, Closure $next): Response
     {
-        abort_unless($request->user()?->is_admin, 403, 'Only an admin can do this.');
+        $user = $request->user();
+
+        abort_unless($user && $this->accounts->isAdmin($user), 403, 'Only an admin can do this.');
 
         return $next($request);
     }

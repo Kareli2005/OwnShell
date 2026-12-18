@@ -3,7 +3,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import Section from '@/components/section';
 import Switch from '@/components/switch';
-import { Checkbox } from '@/components/ui/checkbox';
 import { Spinner } from '@/components/ui/spinner';
 import { api } from '@/lib/api';
 import { index, update } from '@/routes/users';
@@ -12,8 +11,8 @@ type Account = {
     name: string;
     uid: number;
     sudo: boolean;
+    ready: boolean;
     allowed: boolean;
-    admin: boolean;
     self: boolean;
 };
 
@@ -33,10 +32,10 @@ export default function Users() {
 
     useEffect(load, [load]);
 
-    const change = (account: Account, allowed: boolean, admin: boolean) =>
+    const change = (account: Account, allowed: boolean) =>
         router.put(
             update(account.name).url,
-            { allowed, admin: allowed && admin },
+            { allowed },
             {
                 preserveScroll: true,
                 onSuccess: load,
@@ -48,7 +47,7 @@ export default function Users() {
     return (
         <Section
             title="Users"
-            description="Accounts of this server that may sign in. Each one works with its own permissions on the server."
+            description="Accounts of this server that may sign in. Admins are the accounts in the sudo group of the server. Each account works with its own permissions."
         >
             {error && <p className="text-sm text-destructive">{error}</p>}
             {!accounts && !error && <Spinner />}
@@ -74,27 +73,14 @@ export default function Users() {
                                     )}
                                 </p>
                                 <p className="text-xs text-muted-foreground">
-                                    uid {account.uid}
-                                    {account.sudo && ' · sudo group'}
+                                    {account.sudo
+                                        ? 'Admin (sudo group)'
+                                        : 'Member'}
+                                    {!account.ready &&
+                                        ' · has not started its worker'}
                                 </p>
                             </div>
                             <div className="flex items-center gap-6">
-                                <label className="flex cursor-pointer items-center gap-2 text-sm">
-                                    <Checkbox
-                                        checked={account.admin}
-                                        disabled={
-                                            account.self || !account.allowed
-                                        }
-                                        onCheckedChange={(checked) =>
-                                            change(
-                                                account,
-                                                true,
-                                                checked === true,
-                                            )
-                                        }
-                                    />
-                                    Admin
-                                </label>
                                 {account.self ? (
                                     <span className="w-11 text-xs text-muted-foreground">
                                         Allowed
@@ -104,11 +90,7 @@ export default function Users() {
                                         checked={account.allowed}
                                         label={`Let ${account.name} sign in`}
                                         onChange={(allowed) =>
-                                            change(
-                                                account,
-                                                allowed,
-                                                account.admin,
-                                            )
+                                            change(account, allowed)
                                         }
                                     />
                                 )}

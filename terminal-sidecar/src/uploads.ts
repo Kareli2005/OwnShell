@@ -2,8 +2,6 @@ import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { posix } from 'node:path';
 import { agentEnvironment } from './agentRuntime.ts';
-import { execAs } from './containers.ts';
-import type { Identity } from './users.ts';
 
 export const UPLOAD_LIMIT = 30 * 1024 * 1024;
 const NAME = /^[0-9a-f]{8}-[^/\\\p{Cc}]{1,60}$/u;
@@ -45,20 +43,13 @@ export const uploadsRoot = (cwd: string) => posix.join(posix.dirname(cwd), 'uplo
 
 /** Keeps the files of a project in the uploads folder of its environment. */
 export class Uploads {
-    private user?: Identity;
-
-    /** With a user, files in containers are saved and read as that user. */
-    constructor(user?: Identity) {
-        this.user = user;
-    }
-
     /** Create the uploads folder of a project with a place for chats and one for project files. */
-    async prepare(container: string | null, cwd: string): Promise<void> {
-        await this.run(container, READY, [uploadsRoot(cwd)]);
+    async prepare(cwd: string): Promise<void> {
+        await this.run(READY, [uploadsRoot(cwd)]);
     }
 
     /** Save a file in the folder of a conversation and return its new name. */
-    async save(container: string | null, cwd: string, chat: string, name: string, data: string): Promise<string> {
+    async save(cwd: string, chat: string, name: string, data: string): Promise<string> {
         const content = Buffer.from(data, 'base64');
 
         if (content.length > UPLOAD_LIMIT) {
@@ -68,21 +59,21 @@ export class Uploads {
         const clean = Array.from(name.replace(/[^\p{L}\p{M}\p{N}._ -]/gu, '_')).slice(-60).join('') || 'file';
         const stored = `${randomBytes(4).toString('hex')}-${clean}`;
 
-        await this.run(container, `${READY} && mkdir -p "$1/chats/$2" && cat > "$1/chats/$2/$3"`, [uploadsRoot(cwd), chat, stored], content);
+        await this.run(`${READY} && mkdir -p "$1/chats/$2" && cat > "$1/chats/$2/$3"`, [uploadsRoot(cwd), chat, stored], content);
 
         return stored;
     }
 
-    async path(container: string | null, cwd: string, chat: string, name: string): Promise<string> {
+    async path(cwd: string, chat: string, name: string): Promise<string> {
         this.check(name);
 
-        return (await this.run(container, `${FIND}test -f "$folder/$3" && printf %s "$folder/$3"`, [uploadsRoot(cwd), chat, name])).toString();
+        return (await this.run(`${FIND}test -f "$folder/$3" && printf %s "$folder/$3"`, [uploadsRoot(cwd), chat, name])).toString();
     }
 
-    async read(container: string | null, cwd: string, chat: string, name: string): Promise<Buffer> {
+    async read(cwd: string, chat: string, name: string): Promise<Buffer> {
         this.check(name);
 
-        return this.run(container, `${FIND}cat -- "$folder/$3"`, [uploadsRoot(cwd), chat, name]);
+        return this.run(`${FIND}cat -- "$folder/$3"`, [uploadsRoot(cwd), chat, name]);
     }
 
     private check(name: string): void {
@@ -91,9 +82,8 @@ export class Uploads {
         }
     }
 
-    private run(container: string | null, script: string, args: string[], input?: Buffer): Promise<Buffer> {
-        const shell = ['sh', '-c', script, 'sh', ...args];
-        const [file, ...rest] = container ? ['docker', 'exec', '-i', ...execAs(container, this.user), container, ...shell] : shell;
+    private run(script: string, args: string[], input?: Buffer): Promise<Buffer> {
+        const [file, ...rest] = ['sh', '-c', script, 'sh', ...args];
 
         return new Promise((resolve, reject) => {
             const child = spawn(file, rest, { env: agentEnvironment(), timeout: 60_000, stdio: ['pipe', 'pipe', 'ignore'] });

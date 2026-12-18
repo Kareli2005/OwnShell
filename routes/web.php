@@ -19,13 +19,12 @@ Route::middleware('auth')->group(function () {
     Route::post('location', [LocationController::class, 'store'])->middleware('throttle:10,1')->name('location.store');
 });
 
-Route::middleware(['auth', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified', 'two-factor'])->group(function () {
     Route::get('dashboard', DashboardController::class)->name('dashboard');
     Route::inertia('docs', 'docs')->name('docs');
     Route::middleware('admin')->group(function () {
         Route::get('environments', [EnvironmentController::class, 'index'])->name('environments.index');
         Route::post('environments', [EnvironmentController::class, 'store'])->name('environments.store');
-        Route::post('environments/bulk', [EnvironmentController::class, 'bulk'])->name('environments.bulk');
         Route::put('environments/{environment}', [EnvironmentController::class, 'update'])->name('environments.update');
         Route::delete('environments/{environment}', [EnvironmentController::class, 'destroy'])->name('environments.destroy');
     });
