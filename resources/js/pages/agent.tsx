@@ -570,7 +570,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     {dropping && (
                         <div className="pointer-events-none fixed inset-3 z-50 flex animate-in items-center justify-center rounded-2xl border-2 border-dashed border-primary/60 bg-background/80 backdrop-blur-sm duration-150 fade-in-0 zoom-in-98">
                             <div className="flex flex-col items-center gap-3 text-center">
-                                <span className="flex size-14 animate-bounce items-center justify-center rounded-full bg-primary/10 text-primary">
+                                <span className="flex size-14 items-center justify-center rounded-full bg-primary/10 text-primary">
                                     <Upload className="size-6" />
                                 </span>
                                 <p className="text-lg font-semibold">
