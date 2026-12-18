@@ -106,7 +106,9 @@ export default function BranchMenu({
                 <SelectValue placeholder={branch ?? 'No branch'} />
             </SelectTrigger>
             <SelectContent
-                align="end"
+                align="start"
+                avoidCollisions
+                collisionPadding={8}
                 className="max-w-[min(22rem,var(--radix-select-content-available-width))]"
             >
                 {branches && branches.local.length > 0 && (
