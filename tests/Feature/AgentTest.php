@@ -23,7 +23,8 @@ test('the agent is offered only when configured', function () {
 
     Environment::query()->whereKey(1)->update(['agent' => 'claude']);
 
-    $this->get(route('projects.show', [1, 'demo']))->assertInertia(fn (Assert $page) => $page->where('agentReady', true));
+    $this->get(route('projects.show', [1, 'demo']))->assertRedirect(route('agent', [1, 'demo']));
+    $this->get(route('projects.show', [1, 'demo', 'terminal' => 1]))->assertInertia(fn (Assert $page) => $page->where('agentReady', true));
     $this->get(route('agent', [1, 'demo']))->assertInertia(fn (Assert $page) => $page->component('agent')->where('path', '/srv/work/demo'));
 });
 
