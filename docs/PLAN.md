@@ -9,13 +9,72 @@ Product concept, architecture, technical specification, and implementation plan
 | Deployment | Developer's own Linux server; browser connects to that installation |
 | Frontend / backend | Laravel (React Starter Kit: Inertia.js \+ React \+ TypeScript \+ Tailwind \+ Fortify) |
 | Terminal | xterm.js in browser \+ lightweight Node.js sidecar running node-pty over authenticated WebSocket |
-| Initial AI agent | Claude Code CLI installed and authenticated separately by the server owner |
-| Persistence | Filesystem and small local JSON configuration/session metadata; SQLite/no heavy DB in MVP |
-| Initial access model | One local owner account configured through environment variables |
+| AI agent | Claude Code, driven through the Claude Agent SDK from the sidecar and shown in a browser chat (agent mode) |
+| Persistence | Project files on disk; settings, environments and the owner account in SQLite |
+| Initial access model | One owner account created on first visit, with optional two-factor login and IP and location rules |
 | Planning assumption | 3–4 hours of focused work daily; estimated 14-week build with contingency |
-| Document status | Detailed working plan (updated for OwnShell branding & Laravel \+ React monolith) |
+| Document status | Working plan, brought in line with the code on 2026-12-18 (see section 0) |
 
 *Important note: This document describes a product and engineering plan, not a promise that every feature will fit the schedule. PTY lifecycle, reconnect behavior, filesystem security, and production deployment deserve extra testing.*
+
+# **0\. Status (2026-12-18)**
+
+The product has moved beyond the original plan in several ways. Sections 2 to 16 keep the original text; where it differs from the code, the notes in this section win.
+
+## **Changes from the original plan**
+
+| Plan said | What was built |
+| :---- | :---- |
+| Claude Code runs only as a CLI in a terminal; no custom chat UI (2.4, 7.2) | Agent mode: a chat page with history, model and effort selection, auto mode, permission cards, queued and editable messages, grouped steps and diffs, usage and context panels, and a Files tab. It runs on the Claude Agent SDK in the sidecar (`terminal-sidecar/src/agent*.ts`, `app/Services/CodingAgent.php`) |
+| Attachments not planned | Images and files can be attached, pasted or dropped, stored in an uploads folder next to the projects, and previewed (images, CSV, Excel, Word, PDF, text) |
+| One owner set in environment variables (5.2) | First-visit registration, access rules (IP and location), two-factor login, owner reset commands |
+| One projects root (5.2) | Environments: each has its own projects folder and optional Docker container; the default is `/projects` |
+| Settings in a JSON file (5.1) | SQLite through Laravel; Settings page covers authentication, account, features, appearance and network (domain, ports, certificates) |
+| Desktop and tablet only (2.4) | Phone, tablet and desktop layouts, and an installable PWA |
+| Docs not planned | A Docs page in the sidebar |
+| Systemd plus Caddy or Nginx (4.1) | Docker Compose (Nginx, PHP-FPM, Vite), a shared proxy for several copies on one server, a server service for the sidecar, `scripts/setup.sh` and `scripts/deploy.sh`, main deployed automatically |
+| `ClaudeCliService`, `GitService`, `FilesystemService`, `Workspace.tsx` and similar (4.3) | `CodingAgent`, `ServerAgent`, `Environments`, `Projects`, `AccessRules`, `Settings`, `Features`, `OwnerAuthenticator`, `TerminalTokenService`; pages `agent`, `ide`, `projects`, `environments`, `dashboard`, `settings`, `docs`. File and git work runs in the sidecar (`files.ts`, `git.ts`) |
+| Terminal as its own workspace pane (8.1) | The terminal mode was removed; a project opens in agent mode or in the IDE (file tree, Monaco, terminal). The terminal lives in the IDE |
+
+## **Module status**
+
+| Module | Status | Notes |
+| :---- | :---- | :---- |
+| Authentication | Done | Registration, login, two-factor, access rules, rate limits |
+| Dashboard | Done | Server usage, project sizes, charts |
+| Project Manager | Done | Environments and projects: create, rename, delete with typed confirmation, folder picker |
+| File Explorer | Done | Tree, create, rename, delete, upload, binary and media preview |
+| Code Editor | Done | Monaco, tabs, quick open, shortcuts, resizable panels |
+| Terminal Service | Done | PTY sessions in the sidecar over signed-token WebSocket |
+| Claude Code integration | Done, changed | Agent mode through the SDK instead of a CLI in a PTY |
+| Git Integration | Mostly done | Status, stage, unstage, commit, branches, checkout, sync, log, changed lines. In the agent: branch menu and changed files |
+| Configuration | Mostly done | Settings page exists; no audit log found |
+| Context Manager | Not started | No inspector for `CLAUDE.md` or `.claude` found |
+
+## **Roadmap status**
+
+| Weeks | Status |
+| :---- | :---- |
+| 1 to 2 Foundation, authentication | Done |
+| 3 to 5 Projects, files, editor | Done |
+| 6 to 7 Sidecar and terminal | Done; reconnect behavior still needs a test |
+| 8 Claude Code | Done through agent mode |
+| 9 to 10 Git | Mostly done; `CLAUDE.md` surfacing not done |
+| 11 UX polish | Partly done: resizable panes, shortcuts, quick open and phone layouts exist; no global command palette or client error boundaries found |
+| 12 Security audit | Not done as a formal pass; path guard, signed tokens and access rules exist |
+| 13 Operations | Mostly done through Docker, proxy and setup scripts; no backup script found, and the plan's systemd manifests are replaced by the Docker setup |
+| 14 Release | Not done: clean Ubuntu validation, documentation for open source, beta |
+
+## **Remaining work**
+
+1. Add a Context Manager: show and edit `CLAUDE.md` and `.claude` for a project, in the IDE and in agent mode.
+2. Add tests for the agent flow and the file and git controllers; add the planned Playwright tests (login, edit and save, terminal reconnect). There are only Pest feature tests, sidecar Vitest tests and `tests.yml` today.
+3. Test PTY reattach after a dropped connection and after a reload without a duplicate process.
+4. Run a security pass: traversal and symlinks on every file endpoint, origin checks on the sidecar sockets, non-root execution, upload limits.
+5. Add a backup script and a settings or audit log.
+6. Add a command palette and client error boundaries.
+7. Validate a clean install on Ubuntu 24.04 with a non-root user and an HTTPS domain.
+8. Decide on licensing and write the release documentation; extend the Docs page and `docs/SETUP.md` as features change.
 
 # **1\. Executive Summary**
 
@@ -63,11 +122,11 @@ OwnShell is an open, self-hosted web workspace engineered to integrate project m
 ## **2.4 Explicit Anti-Scope for MVP**
 
 * Multi-tenant software-as-a-service (SaaS) hosting models.  
-* Custom browser-based AI chat interfaces or direct LLM inference proxies (the CLI agent remains the interface).  
+* Direct LLM inference proxies. (Superseded: a browser chat for Claude Code is now built; see section 0.)  
 * Multi-server orchestration or distributed cluster scheduling.  
 * Third-party extension marketplaces or plugin dependency engines.  
 * External enterprise relational databases (PostgreSQL/MySQL clustering).  
-* Dedicated mobile applications (desktop and tablet browser interfaces remain primary).
+* Dedicated mobile applications (the web app works on phones and installs as a PWA).
 
 # **3\. Product Scope and Feature Definition**
 
@@ -319,15 +378,18 @@ All messages are exchanged in JSON over authenticated WebSockets. Handshake requ
 
 # **12\. MVP Acceptance Checklist**
 
+Checked items have matching code; none has been verified by an end-to-end test yet.
+
+
 - [ ] Clean deployment completes on a bare Ubuntu 24.04 LTS instance with non-root privileges.  
 - [ ] All environment variables are validated at boot with informative configuration failures.  
-- [ ] Single-owner login succeeds with Argon2id-hashed credentials, protecting all API routes and UI views.  
+- [x] Owner login protects all API routes and UI views. (Changed: the account is created on first visit, not from environment variables.)  
 - [ ] Browsing, reading, and writing files outside the designated `PROJECTS_ROOT` is strictly prevented.  
-- [ ] Monaco editor successfully loads files, renders accurate syntax trees, tracks edits, and commits changes cleanly to disk.  
-- [ ] Terminal sidecar reliably spawns shells via `node-pty`, handling ANSI color codes and keyboard inputs without character loss.  
+- [x] Monaco editor successfully loads files, renders accurate syntax trees, tracks edits, and commits changes cleanly to disk.  
+- [x] Terminal sidecar reliably spawns shells via `node-pty`, handling ANSI color codes and keyboard inputs without character loss.  
 - [ ] Dropping WebSocket connections or reloading the browser reattaches to existing PTY sessions without spawning duplicate processes.  
-- [ ] Claude Code launches directly within the terminal pane and operates interactively without TTY artifacts.  
-- [ ] Git panel accurately surfaces modified files, shows readable diffs, and executes commits using safe argument vectors.  
+- [x] Claude Code works on a project from agent mode. (Changed: it no longer runs in the terminal pane.)  
+- [x] Git panel accurately surfaces modified files, shows readable diffs, and executes commits using safe argument vectors.  
 - [ ] Production setup runs under an unprivileged user supervised by systemd behind an HTTPS reverse proxy.
 
 # **13\. Release, Licensing, and Business Strategy**
@@ -359,6 +421,7 @@ All messages are exchanged in JSON over authenticated WebSockets. Handshake requ
 
 # **16\. Immediate Next Actions**
 
+* **Done:** Steps 1 to 3 below are complete. The current next actions are the remaining work in section 0.
 * **Step 1:** Initialize the monorepo using the Laravel React Starter Kit with TypeScript, Inertia.js, and Tailwind CSS.  
 * **Step 2:** Construct the Node.js terminal sidecar skeleton with `node-pty` and authenticated WebSocket listeners.  
 * **Step 3:** Implement the Proof of Concept: Validate that Laravel issues an authenticated signed token that enables an in-browser `xterm.js` instance to attach, send keystrokes, detach on page reload, and cleanly reattach to the identical host PTY session.
