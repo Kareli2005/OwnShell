@@ -5,6 +5,7 @@ import {
     Files,
     Gauge,
     Menu,
+    Pencil,
     PanelLeftClose,
     PanelLeftOpen,
     Plus,
@@ -23,6 +24,8 @@ import CopyButton from '@/components/agent/copy-button';
 import FilesPanel from '@/components/agent/files-panel';
 import Markdown from '@/components/agent/markdown';
 import { modelName } from '@/components/agent/model-menu';
+import MessageQueue from '@/components/agent/message-queue';
+import type { Queued } from '@/components/agent/message-queue';
 import PermissionCard from '@/components/agent/permission-card';
 import Steps from '@/components/agent/steps';
 import type { Item, Session } from '@/components/agent/types';
@@ -103,6 +106,8 @@ export default function Agent({
     const project: [number, string] = [environment.id, name];
     const [chatId, setChatId] = useState(chatInUrl);
     const [text, setText] = useState('');
+    const [queue, setQueue] = useState<Queued[]>([]);
+    const dispatched = useRef(false);
     const [history, setHistory] = useState<Session[]>([]);
     const [loaded, setLoaded] = useState(false);
     const { layout, docked } = useLayout();
@@ -243,6 +248,37 @@ export default function Agent({
         }
     }, [chat.items]);
 
+    useEffect(() => {
+        setQueue([]);
+    }, [chatId]);
+
+    useEffect(() => {
+        if (chat.running || chat.error) {
+            dispatched.current = false;
+        }
+    }, [chat.running, chat.error]);
+
+    const submit = chat.submit;
+
+    useEffect(() => {
+        if (
+            chat.ready &&
+            !chat.running &&
+            queue.length > 0 &&
+            !dispatched.current
+        ) {
+            const [next, ...rest] = queue;
+
+            dispatched.current = true;
+            follow.current = true;
+            setQueue(rest);
+            submit(next.text, next.files);
+        }
+    }, [chat.ready, chat.running, queue, submit]);
+
+    const edit = (message: string) =>
+        setText((current) => (current ? `${current}\n${message}` : message));
+
     const composer = (
         <div className="mx-auto w-full max-w-3xl space-y-2">
             {(chat.error || branchError) && (
@@ -250,6 +286,16 @@ export default function Agent({
                     {chat.error || branchError}
                 </p>
             )}
+            <MessageQueue
+                items={queue}
+                onRemove={(item) =>
+                    setQueue((list) => list.filter(({ id }) => id !== item.id))
+                }
+                onEdit={(item) => {
+                    setQueue((list) => list.filter(({ id }) => id !== item.id));
+                    edit(item.text);
+                }}
+            />
             <Composer
                 compact={phone}
                 text={text}
@@ -265,7 +311,17 @@ export default function Agent({
                 effort={chat.effort}
                 onSubmit={(message, names) => {
                     follow.current = true;
-                    chat.submit(message, names);
+
+                    if (chat.running || queue.length > 0) {
+                        setQueue((list) => [
+                            ...list,
+                            { id: uuid(), text: message, files: names },
+                        ]);
+                    } else {
+                        dispatched.current = true;
+                        chat.submit(message, names);
+                    }
+
                     files.clear();
                 }}
                 onStop={chat.stop}
@@ -289,9 +345,23 @@ export default function Agent({
                             />
                         )}
                         {item.text?.trim() && (
-                            <p className="max-w-[85%] rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
-                                {item.text}
-                            </p>
+                            <div className="group/sent flex max-w-[85%] items-start gap-1">
+                                {!item.files && (
+                                    <Button
+                                        variant="ghost"
+                                        size="icon"
+                                        className="size-7 text-muted-foreground opacity-0 group-hover/sent:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
+                                        aria-label="Edit and send again"
+                                        title="Edit and send again"
+                                        onClick={() => edit(item.text ?? '')}
+                                    >
+                                        <Pencil />
+                                    </Button>
+                                )}
+                                <p className="rounded-xl bg-muted px-4 py-2.5 break-words whitespace-pre-wrap">
+                                    {item.text}
+                                </p>
+                            </div>
                         )}
                     </div>
                 );

@@ -68,7 +68,6 @@ export default function Composer({
     const stored = attachments.flatMap((one) => one.stored ?? []);
     const sendable =
         ready &&
-        !running &&
         stored.length === attachments.length &&
         (text.trim() !== '' || stored.length > 0);
 
@@ -175,7 +174,7 @@ export default function Composer({
                     onModel={onModel}
                     onEffort={onEffort}
                 />
-                {running ? (
+                {running && (
                     <Button
                         size="icon"
                         variant="secondary"
@@ -185,11 +184,12 @@ export default function Composer({
                     >
                         <Square />
                     </Button>
-                ) : (
+                )}
+                {(!running || sendable) && (
                     <Button
                         size="icon"
                         className="size-8 shrink-0 pointer-coarse:size-11"
-                        aria-label="Send"
+                        aria-label={running ? 'Queue message' : 'Send'}
                         disabled={!sendable}
                         onClick={submit}
                     >
