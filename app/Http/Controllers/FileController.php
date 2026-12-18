@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Exceptions\AgentException;
+use App\Http\Controllers\Concerns\CallsServerAgent;
 use App\Models\Environment;
 use App\Services\Features;
 use App\Services\ServerAgent;
@@ -11,6 +11,8 @@ use Illuminate\Http\Request;
 
 class FileController extends Controller
 {
+    use CallsServerAgent;
+
     private const PATH = ['required', 'string', 'max:4096'];
 
     public function __construct(private ServerAgent $agent) {}
@@ -68,17 +70,5 @@ class FileController extends Controller
         $features->confirmDeletion($request, basename($data['path']));
 
         return $this->call('files.delete', $environment, $project, $data);
-    }
-
-    /** @param  array<string, mixed>  $params */
-    private function call(string $method, Environment $environment, string $project, array $params): JsonResponse
-    {
-        try {
-            $result = $this->agent->call($method, ['folder' => $environment->folder, 'project' => $project, ...$params]);
-        } catch (AgentException $exception) {
-            return response()->json(['message' => $exception->getMessage()], 422);
-        }
-
-        return response()->json(['result' => $result]);
     }
 }

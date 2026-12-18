@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { monaco } from '@/components/ide/monaco';
+import type { Marker } from '@/components/ide/use-git';
 import { useDark } from '@/hooks/use-dark';
 import { api } from '@/lib/api';
 import { show, update } from '@/routes/ide/files';
@@ -9,6 +10,7 @@ type Buffer = {
     model: monaco.editor.ITextModel;
     version: string;
     saved: number;
+    marks: string[];
 };
 
 export type Tab = { path: string; dirty: boolean };
@@ -17,7 +19,7 @@ const within = (path: string, parent: string) =>
     path === parent || path.startsWith(`${parent}/`);
 
 /** The open files of a project in one Monaco editor. */
-export function useEditor(project: [number, string]) {
+export function useEditor(project: [number, string], onSaved?: () => void) {
     const container = useRef<HTMLDivElement>(null);
     const editor = useRef<monaco.editor.IStandaloneCodeEditor>(null);
     const buffers = useRef(new Map<string, Buffer>());
@@ -68,6 +70,7 @@ export function useEditor(project: [number, string]) {
                         model,
                         version: file.version,
                         saved: model.getAlternativeVersionId(),
+                        marks: [],
                     });
                     model.onDidChangeContent(() => markDirty(path));
                     setTabs((all) => [...all, { path, dirty: false }]);
@@ -106,6 +109,7 @@ export function useEditor(project: [number, string]) {
             buffer.saved = saved;
             setConflict(undefined);
             markDirty(path);
+            onSaved?.();
         } catch (error) {
             const { message } = error as Error;
 
@@ -115,6 +119,41 @@ export function useEditor(project: [number, string]) {
                 toast.error(message);
             }
         }
+    };
+
+    /** Show which lines of a file were added, changed or removed since the last commit. */
+    const mark = (path: string, markers: Marker[]) => {
+        const buffer = buffers.current.get(path);
+
+        if (!buffer) {
+            return;
+        }
+
+        const last = buffer.model.getLineCount();
+
+        buffer.marks = buffer.model.deltaDecorations(
+            buffer.marks,
+            markers.map(({ type, from, to }) => ({
+                range: new monaco.Range(
+                    Math.min(from, last),
+                    1,
+                    Math.min(to, last),
+                    1,
+                ),
+                options: {
+                    isWholeLine: true,
+                    linesDecorationsClassName: `git-gutter git-gutter-${type}`,
+                    overviewRuler: {
+                        color: {
+                            added: '#2ea043',
+                            modified: '#1f6feb',
+                            deleted: '#f85149',
+                        }[type],
+                        position: monaco.editor.OverviewRulerLane.Left,
+                    },
+                },
+            })),
+        );
     };
 
     const drop = (paths: string[]) => {
@@ -218,6 +257,7 @@ export function useEditor(project: [number, string]) {
         save,
         reload,
         reorder,
+        mark,
         step,
         hasUnsaved,
     };

@@ -1,6 +1,7 @@
 import { Head } from '@inertiajs/react';
 import {
     Files,
+    GitBranch,
     PanelLeftOpen,
     Save,
     Search,
@@ -8,12 +9,19 @@ import {
     X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import GitPanel, {
+    Counts,
+    STATUS_LABEL,
+    STATUS_STYLE,
+} from '@/components/ide/git-panel';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
 import FileTree from '@/components/ide/file-tree';
 import QuickOpen from '@/components/ide/quick-open';
 import ShortcutsDialog from '@/components/ide/shortcuts-dialog';
 import { useEditor } from '@/components/ide/use-editor';
+import { useGit } from '@/components/ide/use-git';
+import type { Marker } from '@/components/ide/use-git';
 import { useResize } from '@/components/ide/use-resize';
 import { useShortcuts } from '@/components/ide/use-shortcuts';
 import Reveal from '@/components/reveal';
@@ -23,8 +31,10 @@ import TerminalPanel from '@/components/terminal/terminal-panel';
 import { Button } from '@/components/ui/button';
 import { useLayout } from '@/hooks/use-layout';
 import { usePresence } from '@/hooks/use-presence';
+import { api } from '@/lib/api';
 import { cn } from '@/lib/utils';
 import { dashboard } from '@/routes';
+import { lines } from '@/routes/ide/git';
 import { show } from '@/routes/projects';
 
 type Props = {
@@ -39,7 +49,9 @@ export default function Ide({
     terminalEnabled,
 }: Props) {
     const project: [number, string] = [environment.id, name];
-    const editor = useEditor(project);
+    const git = useGit(project);
+    const editor = useEditor(project, () => void git.refresh());
+    const [view, setView] = useState<'files' | 'git'>('files');
     const [terminal, setTerminal] = useState(true);
     const phone = useLayout().layout === 'phone';
     const [files, setFiles] = useState(true);
@@ -55,11 +67,32 @@ export default function Ide({
         (e) => window.innerHeight - e.clientY,
     );
 
+    const fileChange = [
+        ...(git.state?.staged ?? []),
+        ...(git.state?.changes ?? []),
+    ]
+        .filter(({ path }) => path === editor.active)
+        .reduce<
+            { status: string; additions: number; deletions: number } | undefined
+        >(
+            (sum, change) => ({
+                status:
+                    change.status === '?' || !sum ? change.status : sum.status,
+                additions: (sum?.additions ?? 0) + change.additions,
+                deletions: (sum?.deletions ?? 0) + change.deletions,
+            }),
+            undefined,
+        );
+
     useShortcuts({
         'mod+KeyS': () => void editor.save(),
         'mod+KeyP': () => setFinding(true),
         'mod+KeyB': () => setFiles((shown) => !shown),
         'mod+Backquote': () => setTerminal((shown) => !shown),
+        'alt+KeyG': () => {
+            setFiles(true);
+            setView('git');
+        },
         'alt+KeyW': () => editor.active && editor.close(editor.active),
         'alt+BracketLeft': () => editor.step(-1),
         'alt+BracketRight': () => editor.step(1),
@@ -87,6 +120,28 @@ export default function Ide({
             window.removeEventListener('drop', ignore);
         };
     }, []);
+
+    const { active } = editor;
+    const { mark } = editor;
+    const { stamp } = git;
+
+    useEffect(() => {
+        if (!active) {
+            return;
+        }
+
+        let current = true;
+
+        api<Marker[]>(lines(project, { query: { path: active } })).then(
+            (found) => current && mark(active, found),
+            () => current && mark(active, []),
+        );
+
+        return () => {
+            current = false;
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [active, stamp, environment.id, name]);
 
     useEffect(() => {
         if (!unsaved) {
@@ -198,24 +253,93 @@ export default function Ide({
                     keep
                     className={cn(phone && 'absolute inset-y-0 left-0 z-20')}
                 >
-                    <aside className="h-full border-r bg-background">
-                        <FileTree
-                            project={project}
-                            onFind={() => setFinding(true)}
-                            onHide={() => setFiles(false)}
-                            active={editor.active}
-                            revision={revision}
-                            onChange={() => setRevision((value) => value + 1)}
-                            onOpen={(path) => {
-                                void editor.open(path);
-                                setFiles((shown) => shown && !phone);
-                            }}
-                            canRename={(path) =>
-                                !editor.hasUnsaved(path) ||
-                                window.confirm('Unsaved changes will be lost.')
-                            }
-                            onGone={editor.forget}
-                        />
+                    <aside className="flex h-full flex-col border-r bg-background">
+                        <div
+                            role="tablist"
+                            className="flex shrink-0 border-b text-sm"
+                        >
+                            {(
+                                [
+                                    ['files', Files, 'Files'],
+                                    ['git', GitBranch, 'Source control'],
+                                ] as const
+                            ).map(([key, Icon, label]) => (
+                                <button
+                                    key={key}
+                                    type="button"
+                                    role="tab"
+                                    aria-selected={view === key}
+                                    title={
+                                        key === 'git'
+                                            ? `${label} (Alt+G)`
+                                            : label
+                                    }
+                                    className={cn(
+                                        'flex flex-1 items-center justify-center gap-1.5 border-b-2 py-1.5 transition-colors',
+                                        view === key
+                                            ? 'border-primary'
+                                            : 'border-transparent text-muted-foreground hover:text-foreground',
+                                    )}
+                                    onClick={() => setView(key)}
+                                >
+                                    <Icon className="size-4" />
+                                    {label}
+                                    {key === 'git' && git.marks.size > 0 && (
+                                        <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
+                                            {git.marks.size}
+                                        </span>
+                                    )}
+                                </button>
+                            ))}
+                        </div>
+                        <div
+                            className={cn(
+                                'min-h-0 flex-1',
+                                view !== 'files' && 'hidden',
+                            )}
+                        >
+                            <FileTree
+                                project={project}
+                                onFind={() => setFinding(true)}
+                                onHide={() => setFiles(false)}
+                                active={editor.active}
+                                revision={revision}
+                                marks={git.marks}
+                                onChange={() => {
+                                    setRevision((value) => value + 1);
+                                    void git.refresh();
+                                }}
+                                onOpen={(path) => {
+                                    void editor.open(path);
+                                    setFiles((shown) => shown && !phone);
+                                }}
+                                canRename={(path) =>
+                                    !editor.hasUnsaved(path) ||
+                                    window.confirm(
+                                        'Unsaved changes will be lost.',
+                                    )
+                                }
+                                onGone={editor.forget}
+                            />
+                        </div>
+                        {view === 'git' && (
+                            <div className="min-h-0 flex-1">
+                                <GitPanel
+                                    project={project}
+                                    state={git.state}
+                                    stamp={git.stamp}
+                                    active={editor.active}
+                                    onRefresh={git.refresh}
+                                    onOpen={(path) => {
+                                        void editor.open(path);
+                                        setFiles((shown) => shown && !phone);
+                                    }}
+                                    onDiskChange={() =>
+                                        setRevision((value) => value + 1)
+                                    }
+                                />
+                            </div>
+                        )}
                         {!phone && (
                             <div
                                 role="separator"
@@ -270,7 +394,16 @@ export default function Ide({
                                     className="py-1.5 pl-3 whitespace-nowrap"
                                     onClick={() => editor.activate(path)}
                                 >
-                                    {path.split('/').at(-1)}
+                                    <span
+                                        className={cn(
+                                            git.marks.has(path) &&
+                                                STATUS_STYLE[
+                                                    git.marks.get(path)!
+                                                ],
+                                        )}
+                                    >
+                                        {path.split('/').at(-1)}
+                                    </span>
                                     {dirty && ' •'}
                                 </button>
                                 <Button
@@ -285,6 +418,29 @@ export default function Ide({
                             </div>
                         ))}
                     </div>
+
+                    {fileChange && (
+                        <div className="flex shrink-0 animate-in items-center gap-3 border-b px-3 py-1 text-xs fade-in-0">
+                            <span
+                                className={cn(
+                                    'font-medium',
+                                    STATUS_STYLE[fileChange.status],
+                                )}
+                            >
+                                {STATUS_LABEL[fileChange.status]}
+                            </span>
+                            <Counts
+                                additions={fileChange.additions}
+                                deletions={fileChange.deletions}
+                            />
+                            {git.state?.branch && (
+                                <span className="ml-auto flex items-center gap-1 text-muted-foreground">
+                                    <GitBranch className="size-3" />
+                                    {git.state.branch}
+                                </span>
+                            )}
+                        </div>
+                    )}
 
                     <Reveal open={Boolean(editor.conflict)}>
                         <div className="flex flex-wrap items-center gap-2 border-b bg-muted px-3 py-2 text-sm">

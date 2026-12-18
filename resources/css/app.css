@@ -322,3 +322,31 @@
         }
     }
 }
+
+.git-gutter {
+    margin-left: 3px;
+    width: 3px !important;
+}
+
+.git-gutter-added {
+    background: #2ea043;
+}
+
+.git-gutter-modified {
+    background: #1f6feb;
+}
+
+.git-gutter-deleted {
+    position: relative;
+    background: transparent;
+}
+
+.git-gutter-deleted::before {
+    content: '';
+    position: absolute;
+    bottom: 0;
+    left: -3px;
+    border-top: 4px solid transparent;
+    border-bottom: 4px solid transparent;
+    border-left: 6px solid #f85149;
+}

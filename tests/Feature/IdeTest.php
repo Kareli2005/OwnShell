@@ -49,3 +49,28 @@ test('a file can be uploaded', function () {
 
     Http::assertSent(fn ($request) => $request['method'] === 'files.upload' && $request['params']['data'] === 'AAEC');
 });
+
+test('guests can not use git', function () {
+    $this->getJson(route('ide.git.status', [1, 'demo']))->assertUnauthorized();
+
+    Http::assertNothingSent();
+});
+
+test('git actions are passed on to the server', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->getJson(route('ide.git.status', [1, 'demo']))->assertOk();
+    $this->postJson(route('ide.git.stage', [1, 'demo']), ['paths' => ['a.py']])->assertOk();
+    $this->postJson(route('ide.git.commit', [1, 'demo']), ['message' => 'Add a'])->assertOk();
+    $this->postJson(route('ide.git.checkout', [1, 'demo']), ['branch' => 'dev', 'create' => true])->assertOk();
+
+    Http::assertSent(fn ($request) => $request['method'] === 'git.stage' && $request['params']['paths'] === ['a.py']);
+    Http::assertSent(fn ($request) => $request['method'] === 'git.checkout' && $request['params']['create'] === true);
+});
+
+test('a commit needs a message and a sync a known direction', function () {
+    $this->actingAs(User::factory()->create());
+
+    $this->postJson(route('ide.git.commit', [1, 'demo']), ['message' => ''])->assertUnprocessable();
+    $this->postJson(route('ide.git.sync', [1, 'demo']), ['direction' => 'force'])->assertUnprocessable();
+});
