@@ -13,6 +13,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SentFiles } from '@/components/agent/attachments';
 import { changedFiles } from '@/components/agent/changed-files';
+import ChatSkeleton from '@/components/agent/chat-skeleton';
 import ChatList from '@/components/agent/chat-list';
 import Composer from '@/components/agent/composer';
 import CopyButton from '@/components/agent/copy-button';
@@ -90,6 +91,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const [chatId, setChatId] = useState(chatInUrl);
     const [text, setText] = useState('');
     const [history, setHistory] = useState<Session[]>([]);
+    const [loaded, setLoaded] = useState(false);
     const { layout, docked } = useLayout();
     const phone = layout === 'phone';
     const desktop = layout === 'desktop';
@@ -108,6 +110,10 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const rows = toRows(chat.items);
     const changed = changedFiles(chat.items, path);
     const waiting = chat.items.some(({ status }) => status === 'pending');
+    const loading =
+        !chat.ready &&
+        rows.length === 0 &&
+        (!loaded || history.some(({ id }) => id === chatId));
     const title = history.find(({ id }) => id === chatId)?.title;
 
     if (shape.layout !== layout || shape.docked !== docked) {
@@ -120,7 +126,8 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         () =>
             api<Session[]>(sessionsRoute([environment.id, name]))
                 .then(setHistory)
-                .catch(() => {}),
+                .catch(() => {})
+                .finally(() => setLoaded(true)),
         [environment.id, name],
     );
 
@@ -337,7 +344,12 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     New chat
                 </Button>
             </div>
-            <ChatList sessions={history} active={chatId} onOpen={open} />
+            <ChatList
+                sessions={history}
+                loading={!loaded}
+                active={chatId}
+                onOpen={open}
+            />
         </aside>
     );
 
@@ -559,7 +571,9 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             Drop files to attach them
                         </div>
                     )}
-                    {rows.length === 0 ? (
+                    {loading ? (
+                        <ChatSkeleton phone={phone}>{composer}</ChatSkeleton>
+                    ) : rows.length === 0 ? (
                         <div
                             className={cn(
                                 'flex min-h-0 flex-1 animate-in flex-col items-center gap-6 overflow-y-auto px-4 fade-in-0',

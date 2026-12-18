@@ -2,10 +2,12 @@ import { Search } from 'lucide-react';
 import { useState } from 'react';
 import type { Session } from '@/components/agent/types';
 import { Input } from '@/components/ui/input';
+import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/utils';
 
 type Props = {
     sessions: Session[];
+    loading?: boolean;
     active: string;
     onOpen: (id: string) => void;
 };
@@ -24,7 +26,7 @@ function period(modified: number): string {
             : 'Older';
 }
 
-export default function ChatList({ sessions, active, onOpen }: Props) {
+export default function ChatList({ sessions, loading, active, onOpen }: Props) {
     const [filter, setFilter] = useState('');
     const groups = new Map<string, Session[]>();
 
@@ -51,6 +53,17 @@ export default function ChatList({ sessions, active, onOpen }: Props) {
                 />
             </div>
             <nav className="min-h-0 flex-1 overflow-y-auto px-3 pb-3">
+                {loading && (
+                    <div className="space-y-2 px-2 pt-4" role="status">
+                        {[70, 90, 55, 80, 65].map((width) => (
+                            <Skeleton
+                                key={width}
+                                className="h-6"
+                                style={{ width: `${width}%` }}
+                            />
+                        ))}
+                    </div>
+                )}
                 {[...groups].map(([name, list]) => (
                     <section key={name}>
                         <h2 className="px-2 pt-4 pb-1 text-xs text-muted-foreground">
@@ -74,7 +87,7 @@ export default function ChatList({ sessions, active, onOpen }: Props) {
                         ))}
                     </section>
                 ))}
-                {groups.size === 0 && (
+                {!loading && groups.size === 0 && (
                     <p className="px-2 pt-4 text-sm text-muted-foreground">
                         {filter ? 'No chat matches.' : 'No chats yet.'}
                     </p>
