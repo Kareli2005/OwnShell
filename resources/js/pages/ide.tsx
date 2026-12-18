@@ -17,6 +17,7 @@ import GitPanel, {
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
 import FileTree from '@/components/ide/file-tree';
+import FileViewer from '@/components/ide/file-viewer';
 import QuickOpen from '@/components/ide/quick-open';
 import ShortcutsDialog from '@/components/ide/shortcuts-dialog';
 import { useEditor } from '@/components/ide/use-editor';
@@ -59,6 +60,9 @@ export default function Ide({
     const quickOpen = usePresence(finding);
     const [revision, setRevision] = useState(0);
     const unsaved = editor.hasUnsaved();
+    const viewing = editor.tabs.find(
+        ({ path, view }) => view && path === editor.active,
+    );
     const sidebar = useResize('ide.sidebar', 256, [200, 600], (e) => e.clientX);
     const dock = useResize(
         'ide.terminal',
@@ -469,6 +473,13 @@ export default function Ide({
                             ref={editor.container}
                             className="absolute inset-0"
                         />
+                        {viewing && (
+                            <FileViewer
+                                project={project}
+                                path={viewing.path}
+                                preview={viewing.view === 'preview'}
+                            />
+                        )}
                         {!editor.active && (
                             <p className="absolute inset-0 flex animate-in items-center justify-center text-sm text-muted-foreground fade-in-0">
                                 Choose a file to edit.

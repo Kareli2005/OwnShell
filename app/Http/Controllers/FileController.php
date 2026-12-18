@@ -2,16 +2,26 @@
 
 namespace App\Http\Controllers;
 
+use App\Exceptions\AgentException;
 use App\Http\Controllers\Concerns\CallsServerAgent;
 use App\Models\Environment;
 use App\Services\Features;
 use App\Services\ServerAgent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
+use Illuminate\Support\Str;
 
 class FileController extends Controller
 {
     use CallsServerAgent;
+
+    private const PREVIEW = [
+        'png' => 'image/png', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'gif' => 'image/gif',
+        'webp' => 'image/webp', 'avif' => 'image/avif', 'bmp' => 'image/bmp', 'ico' => 'image/x-icon',
+        'svg' => 'image/svg+xml', 'mp4' => 'video/mp4', 'webm' => 'video/webm', 'mp3' => 'audio/mpeg',
+        'wav' => 'audio/wav', 'ogg' => 'audio/ogg', 'pdf' => 'application/pdf',
+    ];
 
     private const PATH = ['required', 'string', 'max:4096'];
 
@@ -39,6 +49,29 @@ class FileController extends Controller
     public function show(Request $request, Environment $environment, string $project): JsonResponse
     {
         return $this->call('files.read', $environment, $project, $request->validate(['path' => self::PATH]));
+    }
+
+    public function raw(Request $request, Environment $environment, string $project): Response
+    {
+        $data = $request->validate(['path' => self::PATH, 'download' => ['nullable', 'boolean']]);
+
+        try {
+            $file = $this->agent->call('files.raw', ['folder' => $environment->folder, 'project' => $project, 'path' => $data['path']]);
+        } catch (AgentException $exception) {
+            abort(404, $exception->getMessage());
+        }
+
+        $name = basename($data['path']);
+        $type = self::PREVIEW[strtolower(pathinfo($name, PATHINFO_EXTENSION))] ?? null;
+        $inline = $type !== null && ! $request->boolean('download');
+
+        return response((string) base64_decode($file['data']), 200, [
+            'Content-Type' => $type ?? 'application/octet-stream',
+            'Content-Disposition' => ($inline ? 'inline' : 'attachment').'; filename="'.addcslashes(Str::ascii($name), '"\\').'"',
+            'Content-Security-Policy' => 'sandbox',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, no-cache',
+        ]);
     }
 
     public function update(Request $request, Environment $environment, string $project): JsonResponse

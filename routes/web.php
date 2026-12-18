@@ -45,6 +45,7 @@ Route::middleware(['auth', 'verified'])->group(function () {
         Route::get('all', 'all')->name('all');
         Route::post('upload', 'upload')->name('upload');
         Route::get('file', 'show')->name('show');
+        Route::get('raw', 'raw')->name('raw');
         Route::put('file', 'update')->name('update');
         Route::post('file', 'store')->name('store');
         Route::patch('file', 'rename')->name('rename');

@@ -33,6 +33,12 @@
         <link rel="icon" href="/favicon.ico?v=3" sizes="any">
         <link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
         <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+        <link rel="manifest" href="/manifest.webmanifest">
+        <meta name="theme-color" content="#171717">
+        <meta name="mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-capable" content="yes">
+        <meta name="apple-mobile-web-app-title" content="OwnShell">
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 
         @fonts
 
