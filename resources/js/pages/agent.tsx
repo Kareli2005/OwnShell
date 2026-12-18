@@ -356,7 +356,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     const chats = (
         <aside className="flex h-full min-h-0 flex-col border-r bg-sidebar">
-            <div className="flex items-center gap-1 border-b py-1 pr-2 pl-3 text-sm">
+            <div className="flex items-center gap-2 border-b py-1 pr-2 pl-3 text-sm">
                 {docked ? (
                     <>
                         <span className="flex-1 font-medium">Chats</span>
@@ -372,9 +372,18 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         </Button>
                     </>
                 ) : (
-                    <SheetTitle className="flex h-11 items-center text-sm font-medium">
-                        Chats
-                    </SheetTitle>
+                    <>
+                        <a
+                            href={dashboard().url}
+                            aria-label="Dashboard"
+                            className="flex shrink-0 items-center"
+                        >
+                            <AppLogoIcon className="size-6" />
+                        </a>
+                        <SheetTitle className="flex h-11 items-center text-sm font-medium">
+                            Chats
+                        </SheetTitle>
+                    </>
                 )}
             </div>
             <div className="px-3 pt-3">
