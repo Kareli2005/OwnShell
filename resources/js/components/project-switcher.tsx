@@ -7,25 +7,18 @@ import {
     SelectTrigger,
     SelectValue,
 } from '@/components/ui/select';
-import { cn } from '@/lib/utils';
 import { agent, ide } from '@/routes';
 
 export type ProjectGroup = { id: number; name: string; projects: string[] };
 
 type Props = {
-    className?: string;
     project: [number, string];
     groups?: ProjectGroup[];
     mode: 'ide' | 'agent';
 };
 
 /** Switch to another project while staying in the current mode. */
-export default function ProjectSwitcher({
-    project,
-    groups,
-    mode,
-    className,
-}: Props) {
+export default function ProjectSwitcher({ project, groups, mode }: Props) {
     const [environment, name] = project;
     const route = mode === 'ide' ? ide : agent;
     const current = `${environment}/${name}`;
@@ -41,10 +34,7 @@ export default function ProjectSwitcher({
             <SelectTrigger
                 size="sm"
                 aria-label="Switch project"
-                className={cn(
-                    'min-w-0 max-w-48 gap-1 pointer-coarse:h-10',
-                    className,
-                )}
+                className="min-w-0 max-w-48 gap-1 pointer-coarse:h-10"
             >
                 <SelectValue>{name}</SelectValue>
             </SelectTrigger>

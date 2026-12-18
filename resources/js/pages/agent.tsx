@@ -667,14 +667,13 @@ export default function Agent({
                         project={project}
                         groups={groups}
                         mode="agent"
-                        className={cn(phone && 'max-w-none flex-1')}
                     />
                     {!phone && (
                         <span className="truncate text-muted-foreground">
                             {environment.name}
                         </span>
                     )}
-                    {!phone && <span className="ml-auto" />}
+                    <span className="ml-auto" />
                     {phone && (
                         <>
                             {!chat.ready && (
@@ -686,7 +685,7 @@ export default function Agent({
                             <Button
                                 size="sm"
                                 variant="outline"
-                                className="h-10 flex-1"
+                                className="shrink-0 pointer-coarse:h-10"
                                 onClick={() => open(uuid())}
                             >
                                 <Plus />
