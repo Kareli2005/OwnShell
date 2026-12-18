@@ -353,7 +353,7 @@ export default function Agent({
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="-mr-1.5 size-7 text-muted-foreground opacity-0 group-hover/sent:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
+                                        className="-mr-1.5 size-7 text-muted-foreground transition-[color,box-shadow,opacity] opacity-0 group-hover/sent:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
                                         aria-label="Edit and send again"
                                         title="Edit and send again"
                                         onClick={() => edit(item.text ?? '')}
@@ -371,7 +371,7 @@ export default function Agent({
                         <Markdown text={item.text ?? ''} />
                         <CopyButton
                             text={() => item.text ?? ''}
-                            className="mt-1 -ml-1.5 opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
+                            className="mt-1 -ml-1.5 transition-[color,box-shadow,opacity] opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
                         />
                     </div>
                 );
