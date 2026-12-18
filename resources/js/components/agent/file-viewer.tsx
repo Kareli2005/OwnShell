@@ -1,6 +1,6 @@
-import { useEffect, useRef } from "react";
-import { monaco } from "@/components/ide/monaco";
-import { useDark } from "@/hooks/use-dark";
+import { useEffect, useRef } from 'react';
+import { monaco } from '@/components/ide/monaco';
+import { useDark } from '@/hooks/use-dark';
 
 type Props = { path: string; content: string };
 
@@ -19,7 +19,7 @@ export default function FileViewer({ path, content }: Props) {
             fontSize: 13,
             minimap: { enabled: false },
             scrollBeyondLastLine: false,
-            renderLineHighlight: "none",
+            renderLineHighlight: 'none',
             scrollbar: {
                 verticalScrollbarSize: 10,
                 horizontalScrollbarSize: 10,
@@ -48,7 +48,7 @@ export default function FileViewer({ path, content }: Props) {
     }, [path, content]);
 
     useEffect(() => {
-        monaco.editor.setTheme(dark ? "vs-dark" : "vs");
+        monaco.editor.setTheme(dark ? 'vs-dark' : 'vs');
     }, [dark]);
 
     return <div ref={container} className="size-full" />;

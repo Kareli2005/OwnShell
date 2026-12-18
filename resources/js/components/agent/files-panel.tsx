@@ -1,21 +1,21 @@
-import { Download, FilePen, FilePlus } from "lucide-react";
-import { lazy, Suspense, useEffect, useState } from "react";
-import CopyButton from "@/components/agent/copy-button";
-import type { Changed } from "@/components/agent/changed-files";
-import { Button } from "@/components/ui/button";
-import { Spinner } from "@/components/ui/spinner";
-import { api } from "@/lib/api";
-import { cn } from "@/lib/utils";
-import { show } from "@/routes/ide/files";
+import { Download, FilePen, FilePlus } from 'lucide-react';
+import { lazy, Suspense, useEffect, useState } from 'react';
+import CopyButton from '@/components/agent/copy-button';
+import type { Changed } from '@/components/agent/changed-files';
+import { Button } from '@/components/ui/button';
+import { Spinner } from '@/components/ui/spinner';
+import { api } from '@/lib/api';
+import { cn } from '@/lib/utils';
+import { show } from '@/routes/ide/files';
 
-const FileViewer = lazy(() => import("@/components/agent/file-viewer"));
+const FileViewer = lazy(() => import('@/components/agent/file-viewer'));
 
 /** Save the text to the computer under the name of the file. */
 function download(path: string, content: string) {
-    const link = document.createElement("a");
+    const link = document.createElement('a');
 
     link.href = URL.createObjectURL(new Blob([content]));
-    link.download = path.split("/").pop() ?? "file";
+    link.download = path.split('/').pop() ?? 'file';
     link.click();
     URL.revokeObjectURL(link.href);
 }
@@ -29,7 +29,7 @@ export default function FilesPanel({ project, files }: Props) {
     const [loaded, setLoaded] = useState<{ key: string; content: string }>();
     const [failed, setFailed] = useState<string>();
     const current = files.find(({ path }) => path === picked) ?? files.at(-1);
-    const key = current ? `${current.path}:${current.version}` : "";
+    const key = current ? `${current.path}:${current.version}` : '';
 
     useEffect(() => {
         if (!current) {
@@ -70,9 +70,9 @@ export default function FilesPanel({ project, files }: Props) {
 
     return (
         <div className="flex h-full min-h-0 flex-col gap-3">
-            <ul className="max-h-40 shrink-0 space-y-0.5 overflow-y-auto">
+            <ul className="max-h-28 shrink-0 space-y-0.5 overflow-y-auto sm:max-h-40">
                 {files.map(({ path, action }) => {
-                    const Icon = action === "added" ? FilePlus : FilePen;
+                    const Icon = action === 'added' ? FilePlus : FilePen;
 
                     return (
                         <li key={path}>
@@ -82,16 +82,16 @@ export default function FilesPanel({ project, files }: Props) {
                                 aria-current={path === current.path}
                                 onClick={() => setPicked(path)}
                                 className={cn(
-                                    "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted pointer-coarse:py-2.5",
-                                    path === current.path && "bg-muted",
+                                    'flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs hover:bg-muted pointer-coarse:py-2.5',
+                                    path === current.path && 'bg-muted',
                                 )}
                             >
                                 <Icon
                                     className={cn(
-                                        "size-4 shrink-0",
-                                        action === "added"
-                                            ? "text-emerald-600 dark:text-emerald-400"
-                                            : "text-muted-foreground",
+                                        'size-4 shrink-0',
+                                        action === 'added'
+                                            ? 'text-emerald-600 dark:text-emerald-400'
+                                            : 'text-muted-foreground',
                                     )}
                                 />
                                 <span className="min-w-0 flex-1 truncate font-mono">
