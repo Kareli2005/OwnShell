@@ -24,6 +24,7 @@ class IdeController extends Controller
             'projectName' => $project,
             'environment' => $environment->only('id', 'name'),
             'terminalEnabled' => $features->enabled('terminal'),
+            'groups' => Inertia::defer(fn () => $projects->switcher()),
             'agentReady' => $agent->ready($environment),
         ]);
     }

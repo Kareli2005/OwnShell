@@ -26,6 +26,7 @@ class AgentController extends Controller
             'projectName' => $project,
             'environment' => $environment->only('id', 'name'),
             'path' => $environment->path($project),
+            'groups' => Inertia::defer(fn () => $this->projects->switcher()),
         ]);
     }
 

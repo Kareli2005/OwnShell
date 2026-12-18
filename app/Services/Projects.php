@@ -28,6 +28,20 @@ class Projects
         })->all();
     }
 
+    /** @return list<array{id: int, name: string, projects: list<string>}> */
+    public function switcher(): array
+    {
+        return Environment::query()->orderBy('id')->get()
+            ->map(fn (Environment $environment) => [
+                'id' => $environment->id,
+                'name' => $environment->name,
+                'projects' => $this->names($environment),
+            ])
+            ->filter(fn (array $group) => $group['projects'] !== [])
+            ->values()
+            ->all();
+    }
+
     /** @return list<string> Empty when the folder can not be read. */
     public function names(Environment $environment): array
     {

@@ -1,4 +1,4 @@
-import { Head } from '@inertiajs/react';
+import { Head } from "@inertiajs/react";
 import {
     Bot,
     Files,
@@ -8,42 +8,44 @@ import {
     Search,
     SquareTerminal,
     X,
-} from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+} from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import GitPanel, {
     Counts,
     STATUS_LABEL,
     STATUS_STYLE,
-} from '@/components/ide/git-panel';
-import AppLogo from '@/components/app-logo';
-import AppLogoIcon from '@/components/app-logo-icon';
-import FileTree from '@/components/ide/file-tree';
-import FileViewer from '@/components/ide/file-viewer';
-import QuickOpen from '@/components/ide/quick-open';
-import ShortcutsDialog from '@/components/ide/shortcuts-dialog';
-import { useEditor } from '@/components/ide/use-editor';
-import { useGit } from '@/components/ide/use-git';
-import type { Marker } from '@/components/ide/use-git';
-import { useResize } from '@/components/ide/use-resize';
-import { useShortcuts } from '@/components/ide/use-shortcuts';
-import Reveal from '@/components/reveal';
-import SideRail from '@/components/side-rail';
-import SlidePanel from '@/components/slide-panel';
-import TerminalPanel from '@/components/terminal/terminal-panel';
-import { Button } from '@/components/ui/button';
-import { useLayout } from '@/hooks/use-layout';
-import { usePresence } from '@/hooks/use-presence';
-import { api } from '@/lib/api';
-import { cn } from '@/lib/utils';
-import { agent, dashboard } from '@/routes';
-import { lines } from '@/routes/ide/git';
-import { show } from '@/routes/projects';
+} from "@/components/ide/git-panel";
+import AppLogo from "@/components/app-logo";
+import AppLogoIcon from "@/components/app-logo-icon";
+import FileTree from "@/components/ide/file-tree";
+import FileViewer from "@/components/ide/file-viewer";
+import QuickOpen from "@/components/ide/quick-open";
+import ShortcutsDialog from "@/components/ide/shortcuts-dialog";
+import { useEditor } from "@/components/ide/use-editor";
+import { useGit } from "@/components/ide/use-git";
+import type { Marker } from "@/components/ide/use-git";
+import { useResize } from "@/components/ide/use-resize";
+import { useShortcuts } from "@/components/ide/use-shortcuts";
+import Reveal from "@/components/reveal";
+import ProjectSwitcher from "@/components/project-switcher";
+import type { ProjectGroup } from "@/components/project-switcher";
+import SideRail from "@/components/side-rail";
+import SlidePanel from "@/components/slide-panel";
+import TerminalPanel from "@/components/terminal/terminal-panel";
+import { Button } from "@/components/ui/button";
+import { useLayout } from "@/hooks/use-layout";
+import { usePresence } from "@/hooks/use-presence";
+import { api } from "@/lib/api";
+import { cn } from "@/lib/utils";
+import { agent, dashboard } from "@/routes";
+import { lines } from "@/routes/ide/git";
 
 type Props = {
     projectName: string;
     environment: { id: number; name: string };
     terminalEnabled: boolean;
     agentReady: boolean;
+    groups?: ProjectGroup[];
 };
 
 export default function Ide({
@@ -51,13 +53,14 @@ export default function Ide({
     environment,
     terminalEnabled,
     agentReady,
+    groups,
 }: Props) {
     const project: [number, string] = [environment.id, name];
     const git = useGit(project);
     const editor = useEditor(project, () => void git.refresh());
-    const [view, setView] = useState<'files' | 'git'>('files');
+    const [view, setView] = useState<"files" | "git">("files");
     const [terminal, setTerminal] = useState(true);
-    const phone = useLayout().layout === 'phone';
+    const phone = useLayout().layout === "phone";
     const [files, setFiles] = useState(true);
     const [finding, setFinding] = useState(false);
     const quickOpen = usePresence(finding);
@@ -66,9 +69,9 @@ export default function Ide({
     const viewing = editor.tabs.find(
         ({ path, view }) => view && path === editor.active,
     );
-    const sidebar = useResize('ide.sidebar', 256, [200, 600], (e) => e.clientX);
+    const sidebar = useResize("ide.sidebar", 256, [200, 600], (e) => e.clientX);
     const dock = useResize(
-        'ide.terminal',
+        "ide.terminal",
         280,
         [120, 700],
         (e) => window.innerHeight - e.clientY,
@@ -84,7 +87,7 @@ export default function Ide({
         >(
             (sum, change) => ({
                 status:
-                    change.status === '?' || !sum ? change.status : sum.status,
+                    change.status === "?" || !sum ? change.status : sum.status,
                 additions: (sum?.additions ?? 0) + change.additions,
                 deletions: (sum?.deletions ?? 0) + change.deletions,
             }),
@@ -92,18 +95,18 @@ export default function Ide({
         );
 
     useShortcuts({
-        'mod+KeyS': () => void editor.save(),
-        'mod+KeyP': () => setFinding(true),
-        'mod+KeyB': () => setFiles((shown) => !shown),
-        'mod+Backquote': () => setTerminal((shown) => !shown),
-        'alt+KeyG': () => {
+        "mod+KeyS": () => void editor.save(),
+        "mod+KeyP": () => setFinding(true),
+        "mod+KeyB": () => setFiles((shown) => !shown),
+        "mod+Backquote": () => setTerminal((shown) => !shown),
+        "alt+KeyG": () => {
             setFiles(true);
-            setView('git');
+            setView("git");
         },
-        'alt+KeyW': () => editor.active && editor.close(editor.active),
-        'alt+BracketLeft': () => editor.step(-1),
-        'alt+BracketRight': () => editor.step(1),
-        'alt+KeyN': () =>
+        "alt+KeyW": () => editor.active && editor.close(editor.active),
+        "alt+BracketLeft": () => editor.step(-1),
+        "alt+BracketRight": () => editor.step(1),
+        "alt+KeyN": () =>
             document
                 .querySelector<HTMLElement>(
                     '[data-root-actions] [aria-label="New file"]',
@@ -114,17 +117,17 @@ export default function Ide({
     // A file dropped beside a drop target must not replace the page.
     useEffect(() => {
         const ignore = (event: DragEvent) => {
-            if (event.dataTransfer?.types.includes('Files')) {
+            if (event.dataTransfer?.types.includes("Files")) {
                 event.preventDefault();
             }
         };
 
-        window.addEventListener('dragover', ignore);
-        window.addEventListener('drop', ignore);
+        window.addEventListener("dragover", ignore);
+        window.addEventListener("drop", ignore);
 
         return () => {
-            window.removeEventListener('dragover', ignore);
-            window.removeEventListener('drop', ignore);
+            window.removeEventListener("dragover", ignore);
+            window.removeEventListener("drop", ignore);
         };
     }, []);
 
@@ -137,7 +140,7 @@ export default function Ide({
               git.state.branch,
               ...git.state.staged.map(({ path }) => path),
               ...git.state.changes.map(({ path }) => path),
-          ].join('\n')
+          ].join("\n")
         : null;
     const seen = useRef<string | null>(null);
 
@@ -177,9 +180,9 @@ export default function Ide({
         }
 
         const warn = (event: BeforeUnloadEvent) => event.preventDefault();
-        window.addEventListener('beforeunload', warn);
+        window.addEventListener("beforeunload", warn);
 
-        return () => window.removeEventListener('beforeunload', warn);
+        return () => window.removeEventListener("beforeunload", warn);
     }, [unsaved]);
 
     return (
@@ -188,14 +191,14 @@ export default function Ide({
 
             <header
                 className={cn(
-                    'flex items-center gap-3 border-b px-3 py-2 text-sm',
-                    phone && 'gap-2 px-2',
+                    "flex items-center gap-3 border-b px-3 py-2 text-sm",
+                    phone && "gap-2 px-2",
                 )}
             >
                 {phone && (
                     <Button
                         size="icon"
-                        variant={files ? 'secondary' : 'ghost'}
+                        variant={files ? "secondary" : "ghost"}
                         className="size-10 shrink-0"
                         aria-label="Files"
                         aria-pressed={files}
@@ -212,12 +215,7 @@ export default function Ide({
                     {phone ? <AppLogoIcon className="size-6" /> : <AppLogo />}
                 </a>
                 <span className="text-muted-foreground">/</span>
-                <a
-                    href={show(project).url}
-                    className="min-w-0 truncate font-medium hover:underline"
-                >
-                    {name}
-                </a>
+                <ProjectSwitcher project={project} groups={groups} mode="ide" />
                 {!phone && (
                     <span className="truncate text-muted-foreground">
                         {environment.name}
@@ -234,7 +232,7 @@ export default function Ide({
                     onClick={() => void editor.save()}
                 >
                     <Save />
-                    {!phone && 'Save'}
+                    {!phone && "Save"}
                 </Button>
                 {agentReady && (
                     <Button
@@ -245,21 +243,21 @@ export default function Ide({
                     >
                         <a href={agent(project).url} aria-label="Agent mode">
                             <Bot />
-                            {!phone && 'Agent mode'}
+                            {!phone && "Agent mode"}
                         </a>
                     </Button>
                 )}
                 {terminalEnabled && (
                     <Button
                         size="sm"
-                        variant={terminal ? 'secondary' : 'outline'}
+                        variant={terminal ? "secondary" : "outline"}
                         className="pointer-coarse:h-10"
                         aria-pressed={terminal}
                         aria-label="Terminal"
                         onClick={() => setTerminal(!terminal)}
                     >
                         <SquareTerminal />
-                        {!phone && 'Terminal'}
+                        {!phone && "Terminal"}
                     </Button>
                 )}
             </header>
@@ -270,14 +268,14 @@ export default function Ide({
                     actions={[
                         {
                             icon: PanelLeftOpen,
-                            label: 'Show the files',
-                            hint: 'Ctrl+B',
+                            label: "Show the files",
+                            hint: "Ctrl+B",
                             onClick: () => setFiles(true),
                         },
                         {
                             icon: Search,
-                            label: 'Open a file by name',
-                            hint: 'Ctrl+P',
+                            label: "Open a file by name",
+                            hint: "Ctrl+P",
                             onClick: () => setFinding(true),
                         },
                     ]}
@@ -286,9 +284,9 @@ export default function Ide({
                 <SlidePanel
                     open={files}
                     side="left"
-                    size={phone ? '85vw' : `${sidebar.value}px`}
+                    size={phone ? "85vw" : `${sidebar.value}px`}
                     keep
-                    className={cn(phone && 'absolute inset-y-0 left-0 z-20')}
+                    className={cn(phone && "absolute inset-y-0 left-0 z-20")}
                 >
                     <aside className="flex h-full flex-col border-r bg-background">
                         <div
@@ -297,8 +295,8 @@ export default function Ide({
                         >
                             {(
                                 [
-                                    ['files', Files, 'Files'],
-                                    ['git', GitBranch, 'Source control'],
+                                    ["files", Files, "Files"],
+                                    ["git", GitBranch, "Source control"],
                                 ] as const
                             ).map(([key, Icon, label]) => (
                                 <button
@@ -307,21 +305,21 @@ export default function Ide({
                                     role="tab"
                                     aria-selected={view === key}
                                     title={
-                                        key === 'git'
+                                        key === "git"
                                             ? `${label} (Alt+G)`
                                             : label
                                     }
                                     className={cn(
-                                        'flex flex-1 items-center justify-center gap-1.5 border-b-2 py-1.5 transition-colors',
+                                        "flex flex-1 items-center justify-center gap-1.5 border-b-2 py-1.5 transition-colors",
                                         view === key
-                                            ? 'border-primary'
-                                            : 'border-transparent text-muted-foreground hover:text-foreground',
+                                            ? "border-primary"
+                                            : "border-transparent text-muted-foreground hover:text-foreground",
                                     )}
                                     onClick={() => setView(key)}
                                 >
                                     <Icon className="size-4" />
                                     {label}
-                                    {key === 'git' && git.marks.size > 0 && (
+                                    {key === "git" && git.marks.size > 0 && (
                                         <span className="rounded-full bg-primary px-1.5 text-xs text-primary-foreground">
                                             {git.marks.size}
                                         </span>
@@ -331,8 +329,8 @@ export default function Ide({
                         </div>
                         <div
                             className={cn(
-                                'min-h-0 flex-1',
-                                view !== 'files' && 'hidden',
+                                "min-h-0 flex-1",
+                                view !== "files" && "hidden",
                             )}
                         >
                             <FileTree
@@ -353,13 +351,13 @@ export default function Ide({
                                 canRename={(path) =>
                                     !editor.hasUnsaved(path) ||
                                     window.confirm(
-                                        'Unsaved changes will be lost.',
+                                        "Unsaved changes will be lost.",
                                     )
                                 }
                                 onGone={editor.forget}
                             />
                         </div>
-                        {view === 'git' && (
+                        {view === "git" && (
                             <div className="min-h-0 flex-1">
                                 <GitPanel
                                     project={project}
@@ -399,7 +397,7 @@ export default function Ide({
                                 draggable
                                 onDragStart={(event) =>
                                     event.dataTransfer.setData(
-                                        'application/x-ownshell-tab',
+                                        "application/x-ownshell-tab",
                                         path,
                                     )
                                 }
@@ -408,7 +406,7 @@ export default function Ide({
                                     event.preventDefault();
                                     editor.reorder(
                                         event.dataTransfer.getData(
-                                            'application/x-ownshell-tab',
+                                            "application/x-ownshell-tab",
                                         ),
                                         path,
                                     );
@@ -417,10 +415,10 @@ export default function Ide({
                                     event.button === 1 && editor.close(path)
                                 }
                                 className={cn(
-                                    'flex animate-in items-center gap-1 border-r pr-1 transition-colors fade-in-0',
+                                    "flex animate-in items-center gap-1 border-r pr-1 transition-colors fade-in-0",
                                     editor.active === path
-                                        ? 'bg-muted'
-                                        : 'text-muted-foreground',
+                                        ? "bg-muted"
+                                        : "text-muted-foreground",
                                 )}
                             >
                                 <button
@@ -439,9 +437,9 @@ export default function Ide({
                                                 ],
                                         )}
                                     >
-                                        {path.split('/').at(-1)}
+                                        {path.split("/").at(-1)}
                                     </span>
-                                    {dirty && ' •'}
+                                    {dirty && " •"}
                                 </button>
                                 <Button
                                     variant="ghost"
@@ -460,7 +458,7 @@ export default function Ide({
                         <div className="flex shrink-0 animate-in items-center gap-3 border-b px-3 py-1 text-xs fade-in-0">
                             <span
                                 className={cn(
-                                    'font-medium',
+                                    "font-medium",
                                     STATUS_STYLE[fileChange.status],
                                 )}
                             >
@@ -510,7 +508,7 @@ export default function Ide({
                             <FileViewer
                                 project={project}
                                 path={viewing.path}
-                                preview={viewing.view === 'preview'}
+                                preview={viewing.view === "preview"}
                             />
                         )}
                         {!editor.active && (
