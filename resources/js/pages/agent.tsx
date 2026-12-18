@@ -790,12 +790,14 @@ export default function Agent({
                     ) : rows.length === 0 ? (
                         <div
                             className={cn(
-                                'flex min-h-0 flex-1 animate-in flex-col items-center gap-6 overflow-y-auto px-4 fade-in-0',
-                                phone ? 'gap-3 px-2 pb-2' : 'pb-28',
+                                'flex min-h-0 flex-1 animate-in flex-col items-center gap-6 overflow-y-auto overscroll-none px-4 fade-in-0',
+                                phone ? 'gap-2 px-2 pb-2' : 'pb-28',
                             )}
                         >
                             <div className="mt-auto flex flex-col items-center gap-4 text-center">
-                                <AppLogoIcon className="size-10" />
+                                <AppLogoIcon
+                                    className={cn('size-10', phone && 'hidden')}
+                                />
                                 <h1 className="text-xl font-semibold tracking-tight">
                                     What should we work on in {name}?
                                 </h1>
@@ -814,7 +816,7 @@ export default function Agent({
                                         key={label}
                                         size="sm"
                                         variant="outline"
-                                        className="font-normal pointer-coarse:h-11"
+                                        className="font-normal pointer-coarse:h-10"
                                         onClick={() => setText(prompt)}
                                     >
                                         {label}
