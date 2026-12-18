@@ -234,19 +234,6 @@ export default function Ide({
                     <Save />
                     {!phone && "Save"}
                 </Button>
-                {agentReady && (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="pointer-coarse:h-10"
-                        asChild
-                    >
-                        <a href={agent(project).url} aria-label="Agent mode">
-                            <Bot />
-                            {!phone && "Agent mode"}
-                        </a>
-                    </Button>
-                )}
                 {terminalEnabled && (
                     <Button
                         size="sm"
@@ -258,6 +245,19 @@ export default function Ide({
                     >
                         <SquareTerminal />
                         {!phone && "Terminal"}
+                    </Button>
+                )}
+                {agentReady && (
+                    <Button
+                        size="sm"
+                        variant="outline"
+                        className="pointer-coarse:h-10"
+                        asChild
+                    >
+                        <a href={agent(project).url} aria-label="Agent mode">
+                            <Bot />
+                            {!phone && "Agent mode"}
+                        </a>
                     </Button>
                 )}
             </header>
