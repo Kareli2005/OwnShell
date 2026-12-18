@@ -683,13 +683,13 @@ export default function Agent({
                                 />
                             )}
                             <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-11"
-                                aria-label="New chat"
+                                size="sm"
+                                variant="outline"
+                                className="h-10 shrink-0"
                                 onClick={() => open(uuid())}
                             >
                                 <Plus />
+                                New chat
                             </Button>
                         </>
                     )}
