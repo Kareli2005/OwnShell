@@ -14,6 +14,7 @@ import {
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SentFiles } from '@/components/agent/attachments';
 import { changedFiles } from '@/components/agent/changed-files';
+import BranchMenu from '@/components/agent/branch-menu';
 import ChatSkeleton from '@/components/agent/chat-skeleton';
 import ChatList from '@/components/agent/chat-list';
 import Composer from '@/components/agent/composer';
@@ -102,6 +103,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const [shape, setShape] = useState({ layout, docked });
     const [panel, setPanel] = useState<'usage' | 'files'>('usage');
     const [away, setAway] = useState(false);
+    const [branchError, setBranchError] = useState('');
     const chat = useAgent(project, chatId);
     const files = useAttachments(project, chatId);
     const addFiles = files.add;
@@ -188,9 +190,9 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     const composer = (
         <div className="mx-auto w-full max-w-3xl space-y-2">
-            {chat.error && (
+            {(chat.error || branchError) && (
                 <p className="text-center text-sm text-destructive-foreground">
-                    {chat.error}
+                    {chat.error || branchError}
                 </p>
             )}
             <Composer
@@ -454,6 +456,11 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     </span>
                 )}
                 <span className="ml-auto" />
+                <BranchMenu
+                    project={project}
+                    disabled={chat.running}
+                    onError={setBranchError}
+                />
                 {!chat.ready && (
                     <Spinner
                         className="shrink-0 text-muted-foreground"
