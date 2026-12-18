@@ -481,6 +481,57 @@ export default function Agent({
                     New chat
                 </Button>
             </div>
+            {phone && (
+                <div className="flex flex-col gap-2 border-b px-3 py-3">
+                    <BranchMenu
+                        project={project}
+                        state={git.state}
+                        error={git.error}
+                        onRefresh={git.refresh}
+                        disabled={chat.running}
+                        onError={setBranchError}
+                    />
+                    <div className="grid grid-cols-2 gap-2">
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-11 justify-start"
+                            onClick={() => {
+                                setSidebar(false);
+                                toggle('files');
+                            }}
+                        >
+                            <Files />
+                            Files
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-11 justify-start"
+                            onClick={() => {
+                                setSidebar(false);
+                                toggle('usage');
+                            }}
+                        >
+                            <Gauge />
+                            {context
+                                ? `${Math.round(context.percent)}%`
+                                : 'Usage'}
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="col-span-2 h-11 justify-start"
+                            asChild
+                        >
+                            <a href={ide(project).url}>
+                                <Code />
+                                IDE mode
+                            </a>
+                        </Button>
+                    </div>
+                </div>
+            )}
             <ChatList
                 sessions={history}
                 loading={!loaded}
@@ -580,13 +631,13 @@ export default function Agent({
             <header
                 className={cn(
                     'flex items-center gap-3 border-b px-3 py-2 text-sm',
-                    phone && 'flex-col items-stretch gap-0 px-1.5 py-1',
+                    phone && 'gap-0 px-1.5 py-1',
                 )}
             >
                 <div
                     className={cn(
                         'flex min-w-0 items-center gap-3',
-                        phone ? 'gap-1' : 'contents',
+                        phone ? 'w-full gap-1' : 'contents',
                     )}
                 >
                     {phone && (
@@ -632,89 +683,62 @@ export default function Agent({
                                 />
                             )}
                             <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-11"
-                                aria-label="New chat"
+                                size="sm"
+                                variant="outline"
+                                className="shrink-0"
                                 onClick={() => open(uuid())}
                             >
                                 <Plus />
-                            </Button>
-                            <Button
-                                size="icon"
-                                variant="ghost"
-                                className="size-11"
-                                asChild
-                            >
-                                <a
-                                    href={ide(project).url}
-                                    aria-label="IDE mode"
-                                >
-                                    <Code />
-                                </a>
+                                New chat
                             </Button>
                         </>
                     )}
                 </div>
-                <div
-                    className={cn(
-                        'flex min-w-0 items-center gap-3',
-                        phone ? 'gap-1.5 pb-1' : 'contents',
-                    )}
-                >
-                    <BranchMenu
-                        project={project}
-                        state={git.state}
-                        error={git.error}
-                        onRefresh={git.refresh}
-                        disabled={chat.running}
-                        onError={setBranchError}
-                    />
-                    {!phone && !chat.ready && (
-                        <Spinner
-                            className="shrink-0 text-muted-foreground"
-                            aria-label="Connecting"
+                {!phone && (
+                    <div className="contents">
+                        <BranchMenu
+                            project={project}
+                            state={git.state}
+                            error={git.error}
+                            onRefresh={git.refresh}
+                            disabled={chat.running}
+                            onError={setBranchError}
                         />
-                    )}
-                    {phone && <span className="ml-auto" />}
-                    <Button
-                        size="sm"
-                        variant={
-                            details && panel === 'files'
-                                ? 'secondary'
-                                : 'outline'
-                        }
-                        className="pointer-coarse:h-10"
-                        aria-pressed={details && panel === 'files'}
-                        aria-label="Files"
-                        onClick={() => toggle('files')}
-                    >
-                        <Files />
-                    </Button>
-                    <Button
-                        size="sm"
-                        variant={
-                            details && panel === 'usage'
-                                ? 'secondary'
-                                : 'outline'
-                        }
-                        className="pointer-coarse:h-10"
-                        aria-pressed={details && panel === 'usage'}
-                        aria-label="Usage"
-                        onClick={() => toggle('usage')}
-                    >
-                        <Gauge />
-                        {!phone ? (
-                            <span className="tabular-nums">{usageSummary}</span>
-                        ) : (
-                            context && (
-                                <span className="tabular-nums">
-                                    {Math.round(context.percent)}%
-                                </span>
-                            )
+                        {!chat.ready && (
+                            <Spinner
+                                className="shrink-0 text-muted-foreground"
+                                aria-label="Connecting"
+                            />
                         )}
-                    </Button>
-                    {!phone && (
+                        <Button
+                            size="sm"
+                            variant={
+                                details && panel === 'files'
+                                    ? 'secondary'
+                                    : 'outline'
+                            }
+                            className="pointer-coarse:h-10"
+                            aria-pressed={details && panel === 'files'}
+                            aria-label="Files"
+                            onClick={() => toggle('files')}
+                        >
+                            <Files />
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant={
+                                details && panel === 'usage'
+                                    ? 'secondary'
+                                    : 'outline'
+                            }
+                            className="pointer-coarse:h-10"
+                            aria-pressed={details && panel === 'usage'}
+                            aria-label="Usage"
+                            onClick={() => toggle('usage')}
+                        >
+                            <Gauge />
+                            <span className="tabular-nums">{usageSummary}</span>
+                        </Button>
                         <Button
                             size="sm"
                             variant="outline"
@@ -726,8 +750,8 @@ export default function Agent({
                                 <span>IDE mode</span>
                             </a>
                         </Button>
-                    )}
-                </div>
+                    </div>
+                )}
             </header>
 
             <div className="relative flex min-h-0 flex-1">

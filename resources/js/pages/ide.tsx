@@ -237,29 +237,23 @@ export default function Ide({
                     <Save />
                     {!phone && 'Save'}
                 </Button>
-                {terminalEnabled && (
+                {!phone && terminalEnabled && (
                     <Button
                         size="sm"
                         variant={terminal ? 'secondary' : 'outline'}
-                        className="pointer-coarse:h-10"
                         aria-pressed={terminal}
                         aria-label="Terminal"
                         onClick={() => setTerminal(!terminal)}
                     >
                         <SquareTerminal />
-                        {!phone && 'Terminal'}
+                        Terminal
                     </Button>
                 )}
-                {agentReady && (
-                    <Button
-                        size="sm"
-                        variant="outline"
-                        className="pointer-coarse:h-10"
-                        asChild
-                    >
+                {!phone && agentReady && (
+                    <Button size="sm" variant="outline" asChild>
                         <a href={agent(project).url} aria-label="Agent mode">
                             <Bot />
-                            {!phone && 'Agent mode'}
+                            Agent mode
                         </a>
                     </Button>
                 )}
@@ -292,6 +286,38 @@ export default function Ide({
                     className={cn(phone && 'absolute inset-y-0 left-0 z-20')}
                 >
                     <aside className="flex h-full flex-col border-r bg-background">
+                        {phone && (terminalEnabled || agentReady) && (
+                            <div className="flex shrink-0 gap-2 border-b p-2">
+                                {terminalEnabled && (
+                                    <Button
+                                        variant={
+                                            terminal ? 'secondary' : 'outline'
+                                        }
+                                        className="h-11 flex-1"
+                                        aria-pressed={terminal}
+                                        onClick={() => {
+                                            setTerminal(!terminal);
+                                            setFiles(false);
+                                        }}
+                                    >
+                                        <SquareTerminal />
+                                        Terminal
+                                    </Button>
+                                )}
+                                {agentReady && (
+                                    <Button
+                                        variant="outline"
+                                        className="h-11 flex-1"
+                                        asChild
+                                    >
+                                        <a href={agent(project).url}>
+                                            <Bot />
+                                            Agent mode
+                                        </a>
+                                    </Button>
+                                )}
+                            </div>
+                        )}
                         <div
                             role="tablist"
                             className="flex shrink-0 border-b text-sm"
