@@ -60,9 +60,13 @@ export default function Docs() {
                             <Doc title="First steps">
                                 <ol>
                                     <li>
-                                        Register the owner account right after
-                                        installing. Until an account exists,
-                                        anyone who opens the site can register.
+                                        Sign in with an account of the server
+                                        that is in the sudo group. The first
+                                        sign-in becomes the admin.
+                                    </li>
+                                    <li>
+                                        Allow other accounts of the server on
+                                        Settings, Users.
                                     </li>
                                     <li>
                                         Create a project on the Projects page,
@@ -346,7 +350,7 @@ export default function Docs() {
                             >
                                 <p>
                                     The agent is Claude Code, installed and
-                                    signed in separately on the environment.
+                                    signed in by each user on the environment.
                                     Pick it in the environment settings, then
                                     open a project in the agent from the
                                     Projects page.
@@ -400,6 +404,26 @@ export default function Docs() {
                     icon: Settings,
                     content: (
                         <>
+                            <Doc title="Users and permissions">
+                                <ul>
+                                    <li>
+                                        Everyone signs in with their account on
+                                        the server and its password. Change it
+                                        with <code>passwd</code> on the server.
+                                    </li>
+                                    <li>
+                                        Files, Git, terminals and the agent run
+                                        as your own account, so you can only
+                                        change what it may change.
+                                    </li>
+                                    <li>
+                                        Admins choose on Users which accounts
+                                        may sign in and who else is an admin.
+                                        Only admins manage environments, users,
+                                        network, features and access rules.
+                                    </li>
+                                </ul>
+                            </Doc>
                             <Doc title="Authentication">
                                 <ul>
                                     <li>
@@ -428,7 +452,10 @@ export default function Docs() {
                                         Turn off direct access by port once the
                                         domain works, because it is plain HTTP.
                                     </li>
-                                    <li>Saving needs your current password.</li>
+                                    <li>
+                                        Saving needs the password of your
+                                        account on the server.
+                                    </li>
                                 </ul>
                             </Doc>
                             <Doc title="Features and account">
@@ -444,16 +471,16 @@ export default function Docs() {
                                         click deletes permanently.
                                     </li>
                                     <li>
-                                        Account changes your name, username and
-                                        password. Appearance sets light, dark or
-                                        system theme.
+                                        Account changes your name. Appearance
+                                        sets light, dark or system theme.
                                     </li>
                                 </ul>
                             </Doc>
                             <Doc title="If you are locked out">
                                 <p>
                                     Remove the IP and location rules, or delete
-                                    the account and register again:
+                                    all accounts so that the next admin of the
+                                    server to sign in sets OwnShell up again:
                                 </p>
                                 <Code>
                                     {`sudo docker compose exec -u dev app php artisan ownshell:reset-access

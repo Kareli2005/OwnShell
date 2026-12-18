@@ -4,6 +4,7 @@ import {
     ShieldCheck,
     ToggleRight,
     UserRound,
+    Users as UsersIcon,
 } from 'lucide-react';
 import AppearanceTabs from '@/components/appearance-tabs';
 import Section from '@/components/section';
@@ -14,20 +15,44 @@ import type { AuthenticationProps } from '@/components/settings/authentication';
 import Features from '@/components/settings/features';
 import Network from '@/components/settings/network';
 import type { Feature } from '@/components/settings/features';
+import Users from '@/components/settings/users';
 import TabbedPage from '@/layouts/page/tabbed-page';
 import { settings } from '@/routes';
 
 type Props = {
     account: AccountProps;
+    admin: boolean;
     features: Feature[];
 } & AuthenticationProps;
 
 export default function Settings({
     account,
+    admin,
     features,
     twoFactor,
     access,
 }: Props) {
+    const adminTabs = [
+        {
+            id: 'users',
+            title: 'Users',
+            icon: UsersIcon,
+            content: <Users />,
+        },
+        {
+            id: 'network',
+            title: 'Network',
+            icon: Globe,
+            content: <Network />,
+        },
+        {
+            id: 'features',
+            title: 'Features',
+            icon: ToggleRight,
+            content: <Features features={features} />,
+        },
+    ];
+
     return (
         <TabbedPage
             title="Settings"
@@ -41,18 +66,7 @@ export default function Settings({
                         <Authentication twoFactor={twoFactor} access={access} />
                     ),
                 },
-                {
-                    id: 'network',
-                    title: 'Network',
-                    icon: Globe,
-                    content: <Network />,
-                },
-                {
-                    id: 'features',
-                    title: 'Features',
-                    icon: ToggleRight,
-                    content: <Features features={features} />,
-                },
+                ...(admin ? adminTabs : []),
                 {
                     id: 'account',
                     title: 'Account',

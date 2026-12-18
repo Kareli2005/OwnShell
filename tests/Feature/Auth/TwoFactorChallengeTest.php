@@ -21,6 +21,7 @@ test('two factor challenge can be rendered', function () {
     ]);
 
     User::factory()->withTwoFactor()->create(['username' => 'admin']);
+    fakeServer(['admin' => 'password']);
 
     $this->post(route('login'), [
         'username' => 'admin',

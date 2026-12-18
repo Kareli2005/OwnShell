@@ -1,5 +1,6 @@
-import { execFile } from 'node:child_process';
+import { execFile, execFileSync } from 'node:child_process';
 import { promisify } from 'node:util';
+import type { Identity } from './users.ts';
 
 const run = promisify(execFile);
 const LABEL = 'ownshell.environment';
@@ -14,6 +15,27 @@ const message = (error: unknown) => {
 
     return (stderr?.trim() || message).split('\n').slice(-3).join(' ').slice(0, 500);
 };
+
+const homes = new Set<string>();
+
+/** The `docker exec` options that run a command as a user of the server, with a home made for them once. */
+export function execAs(container: string, user: Identity | null | undefined): string[] {
+    if (!user) {
+        return [];
+    }
+
+    const home = `/home/${user.name}`;
+    const owner = `${user.uid}:${user.gid}`;
+
+    if (!homes.has(`${container}/${owner}`)) {
+        try {
+            execFileSync('docker', ['exec', '-u', '0', container, 'sh', '-c', 'mkdir -p "$1" && chown "$2" "$1"', 'sh', home, owner], { timeout: 20_000, stdio: 'ignore' });
+            homes.add(`${container}/${owner}`);
+        } catch {}
+    }
+
+    return ['-u', owner, '-e', `HOME=${home}`, '-e', `USER=${user.name}`];
+}
 
 /** Manages only the Docker containers that this copy of OwnShell created. */
 export class Containers {
@@ -57,7 +79,7 @@ export class Containers {
 
         run('docker', [
             'run', '-d', '--init', '--name', name, '--hostname', name, '--label', `${LABEL}=${INSTANCE}`,
-            '--restart', 'unless-stopped', '--mount', `type=bind,source=${folder},target=/projects`,
+            '--restart', 'unless-stopped', '--security-opt', 'no-new-privileges:true', '--mount', `type=bind,source=${folder},target=/projects`,
             '--workdir', '/projects', '--entrypoint', 'sleep', image, 'infinity',
         ], { signal: abort.signal, maxBuffer: 16 * 1024 * 1024 }).then(
             () => this.finish(name, job),
@@ -80,12 +102,12 @@ export class Containers {
         }
     }
 
-    /** Erase a project from inside, where files made by root can be removed. */
-    async erase(name: string, project: string): Promise<void> {
+    /** Erase a project from inside, as root or as the given user, so files made in the container can be removed. */
+    async erase(name: string, project: string, user?: Identity): Promise<void> {
         this.check(name);
 
         if (/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(project) && (await this.list())[name]?.state === 'running') {
-            await run('docker', ['exec', name, 'rm', '-rf', '--', `/projects/${project}`], { timeout: 120_000 }).catch(() => {});
+            await run('docker', ['exec', ...execAs(name, user), name, 'rm', '-rf', '--', `/projects/${project}`], { timeout: 120_000 }).catch(() => {});
         }
     }
 

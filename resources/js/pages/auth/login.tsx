@@ -10,9 +10,10 @@ import { store } from '@/routes/login';
 
 type Props = {
     status?: string;
+    settingUp?: boolean;
 };
 
-export default function Login({ status }: Props) {
+export default function Login({ status, settingUp }: Props) {
     return (
         <>
             <Head title="Log in" />
@@ -35,7 +36,7 @@ export default function Login({ status }: Props) {
                                     autoFocus
                                     tabIndex={1}
                                     autoComplete="username"
-                                    placeholder="admin"
+                                    placeholder="Your username on the server"
                                 />
                                 <InputError message={errors.username} />
                             </div>
@@ -79,6 +80,12 @@ export default function Login({ status }: Props) {
                 )}
             </Form>
 
+            <p className="text-center text-sm text-muted-foreground">
+                {settingUp
+                    ? 'The first sign-in sets up OwnShell: use an account of this server that is in the sudo group. It becomes the admin.'
+                    : 'Use your account on this server. An admin has to allow it first.'}
+            </p>
+
             {status && (
                 <div className="mb-4 text-center text-sm font-medium text-green-600">
                     {status}
@@ -90,5 +97,6 @@ export default function Login({ status }: Props) {
 
 Login.layout = {
     title: 'Log in to your account',
-    description: 'Enter your username and password below to log in',
+    description:
+        'Enter the username and password of your account on this server',
 };

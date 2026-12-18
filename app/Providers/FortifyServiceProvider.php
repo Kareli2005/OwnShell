@@ -3,7 +3,7 @@
 namespace App\Providers;
 
 use App\Models\User;
-use App\Services\OwnerAuthenticator;
+use App\Services\SystemAuthenticator;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -37,10 +37,12 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureActions(): void
     {
-        Fortify::authenticateUsing(fn (Request $request) => app(OwnerAuthenticator::class)->attempt(
+        Fortify::authenticateUsing(fn (Request $request) => app(SystemAuthenticator::class)->attempt(
             (string) $request->input('username'),
             (string) $request->input('password'),
         ));
+
+        Fortify::confirmPasswordsUsing(fn (User $user, ?string $password) => app(SystemAuthenticator::class)->confirm($user, $password));
     }
 
     /**
@@ -48,9 +50,10 @@ class FortifyServiceProvider extends ServiceProvider
      */
     private function configureViews(): void
     {
-        Fortify::loginView(fn (Request $request) => User::query()->exists()
-            ? Inertia::render('auth/login', ['status' => $request->session()->get('status')])
-            : to_route('register'));
+        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
+            'status' => $request->session()->get('status'),
+            'settingUp' => app(SystemAuthenticator::class)->settingUp(),
+        ]));
 
         Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
 

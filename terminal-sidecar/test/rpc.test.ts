@@ -2,19 +2,26 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdtemp, readdir, symlink, readFile, realpath, rm, writeFile } from 'node:fs/promises';
-import { homedir, tmpdir } from 'node:os';
+import { homedir, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
+import { AgentManager } from '../src/agent.ts';
 import { holdsOwnShell } from '../src/folders.ts';
 import { PtyManager } from '../src/ptyManager.ts';
-import { createServer } from '../src/server.ts';
+import { createServer, createWorkerServer } from '../src/server.ts';
+import { Workers } from '../src/workers.ts';
 
 const secret = 's'.repeat(32);
-const server = createServer({ host: '127.0.0.1', port: 0, secret, origin: 'https://a.test', manager: new PtyManager() });
+const me = userInfo().username;
+const sockets = await mkdtemp(join(tmpdir(), 'ownshell-run-'));
+const server = createServer({ host: '127.0.0.1', port: 0, secret, workers: new Workers(sockets, join(sockets, '.login.sock')) });
+const worker = createWorkerServer(new PtyManager(), new AgentManager());
 let base: string;
 
 before(async () => {
     base = await realpath(await mkdtemp(join(tmpdir(), 'ownshell-')));
+    worker.listen(join(sockets, `${me}.sock`));
+    await once(worker, 'listening');
 
     if (!server.listening) {
         await once(server, 'listening');
@@ -23,11 +30,13 @@ before(async () => {
 
 after(async () => {
     server.close();
+    worker.close();
     await rm(base, { recursive: true });
+    await rm(sockets, { recursive: true, force: true });
 });
 
-async function call(method: string, params: object = {}, aud = 'rpc') {
-    const payload = Buffer.from(JSON.stringify({ aud, exp: Date.now() / 1000 + 60 })).toString('base64url');
+async function call(method: string, params: object = {}, aud = 'rpc', user: string | null = me) {
+    const payload = Buffer.from(JSON.stringify({ aud, user, exp: Date.now() / 1000 + 60 })).toString('base64url');
     const token = `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
     const { port } = server.address() as { port: number };
     const response = await fetch(`http://127.0.0.1:${port}/rpc`, {
@@ -41,6 +50,26 @@ async function call(method: string, params: object = {}, aud = 'rpc') {
 
 test('terminal tokens can not call methods', async () => {
     assert.equal((await call('projects.list', { folder: base }, 'terminal')).status, 401);
+});
+
+test('work on files needs a user, and a user without a running worker must sign in again', async () => {
+    assert.equal((await call('projects.list', { folder: base }, 'rpc', null)).status, 401);
+    assert.equal((await call('projects.list', { folder: base }, 'rpc', 'root')).status, 401);
+    assert.equal((await call('system.stats', {}, 'rpc', null)).status, 200);
+
+    worker.close();
+    await once(worker, 'close');
+    assert.equal((await call('projects.list', { folder: base })).status, 409);
+    worker.listen(join(sockets, `${me}.sock`));
+    await once(worker, 'listening');
+    assert.equal((await call('projects.list', { folder: base })).status, 200);
+});
+
+test('the login service is needed to sign in', async () => {
+    const { status, body } = await call('auth.verify', { username: me, password: 'x' });
+
+    assert.equal(status, 422);
+    assert.match(body.message!, /login service/);
 });
 
 test('projects are created and listed', async () => {

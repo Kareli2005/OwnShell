@@ -107,7 +107,7 @@ class AgentController extends Controller
         }
 
         return response()->json([
-            'result' => $tokens->agent((int) $request->user()->id, $environment->path($project), $environment->container),
+            'result' => $tokens->agent($request->user(), $environment->path($project), $environment->container),
         ]);
     }
 

@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Exceptions\AgentException;
+use App\Rules\ServerPassword;
 use App\Services\ServerAgent;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,7 +30,7 @@ class NetworkController extends Controller
         $request->merge(['domain' => Str::lower((string) $request->input('domain'))]);
 
         $data = $request->validate([
-            'current_password' => ['required', 'string', 'current_password'],
+            'current_password' => ['required', 'string', new ServerPassword],
             'domain' => ['present', 'nullable', 'string', 'max:253', 'regex:/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9]([a-z0-9-]*[a-z0-9])?$/'],
             'direct' => ['required', 'boolean'],
             'port' => ['required', 'integer', 'between:1,65535'],

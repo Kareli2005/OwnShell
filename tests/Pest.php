@@ -57,3 +57,29 @@ function fakeAgent(array $results): void
         fn ($request) => Http::response(['result' => $results[$request['method']] ?? null]),
     );
 }
+
+/**
+ * Fake the service on the server: accounts sign in with the given passwords, other methods answer from the results.
+ *
+ * @param  array<string, string>  $passwords
+ * @param  array<string, mixed>  $results
+ * @param  list<string>  $admins
+ */
+function fakeServer(array $passwords, array $results = [], array $admins = []): void
+{
+    Http::fake(function ($request) use ($passwords, $results, $admins) {
+        if (! in_array($request['method'], ['auth.verify', 'auth.start'], true)) {
+            return Http::response(['result' => $results[$request['method']] ?? null]);
+        }
+
+        $name = $request['params']['username'];
+
+        if (($passwords[$name] ?? null) !== $request['params']['password']) {
+            return Http::response(['message' => 'Wrong username or password.'], 403);
+        }
+
+        $uid = 2000 + (int) array_search($name, array_keys($passwords), true);
+
+        return Http::response(['result' => ['uid' => $uid, 'gid' => $uid, 'admin' => in_array($name, $admins, true)]]);
+    });
+}

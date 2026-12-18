@@ -10,18 +10,18 @@ class ResetOwnerAccount extends Command
 {
     protected $signature = 'ownshell:reset-account {--force : Do not ask for confirmation}';
 
-    protected $description = 'Delete the account so that a new one can be registered';
+    protected $description = 'Delete all accounts so that the next admin of the server to sign in sets up OwnShell again';
 
     public function handle(): int
     {
-        if (! $this->option('force') && ! $this->confirm('Delete the account? The next visitor can then register a new one.')) {
+        if (! $this->option('force') && ! $this->confirm('Delete all accounts? The next sudo user of the server to sign in becomes the admin.')) {
             return self::FAILURE;
         }
 
         User::query()->delete();
         DB::table('sessions')->delete();
 
-        $this->warn('Open '.config('app.url').'/register now. Until you register, anyone who opens the site can.');
+        $this->info('Sign in at '.config('app.url').' with an account of the server that is in the sudo group.');
 
         return self::SUCCESS;
     }

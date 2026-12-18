@@ -2,6 +2,8 @@ import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
 import { posix } from 'node:path';
 import { agentEnvironment } from './agentRuntime.ts';
+import { execAs } from './containers.ts';
+import type { Identity } from './users.ts';
 
 export const UPLOAD_LIMIT = 30 * 1024 * 1024;
 const NAME = /^[0-9a-f]{8}-[^/\\\p{Cc}]{1,60}$/u;
@@ -43,6 +45,13 @@ export const uploadsRoot = (cwd: string) => posix.join(posix.dirname(cwd), 'uplo
 
 /** Keeps the files of a project in the uploads folder of its environment. */
 export class Uploads {
+    private user?: Identity;
+
+    /** With a user, files in containers are saved and read as that user. */
+    constructor(user?: Identity) {
+        this.user = user;
+    }
+
     /** Create the uploads folder of a project with a place for chats and one for project files. */
     async prepare(container: string | null, cwd: string): Promise<void> {
         await this.run(container, READY, [uploadsRoot(cwd)]);
@@ -84,7 +93,7 @@ export class Uploads {
 
     private run(container: string | null, script: string, args: string[], input?: Buffer): Promise<Buffer> {
         const shell = ['sh', '-c', script, 'sh', ...args];
-        const [file, ...rest] = container ? ['docker', 'exec', '-i', container, ...shell] : shell;
+        const [file, ...rest] = container ? ['docker', 'exec', '-i', ...execAs(container, this.user), container, ...shell] : shell;
 
         return new Promise((resolve, reject) => {
             const child = spawn(file, rest, { env: agentEnvironment(), timeout: 60_000, stdio: ['pipe', 'pipe', 'ignore'] });

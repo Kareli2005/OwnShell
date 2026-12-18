@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\EnforceAccessRules;
+use App\Http\Middleware\EnsureAdmin;
 use App\Http\Middleware\HandleAppearance;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
@@ -19,6 +20,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
 
         $middleware->trimStrings(except: ['content', 'data']);
+
+        $middleware->alias(['admin' => EnsureAdmin::class]);
 
         $middleware->web(append: [
             EnforceAccessRules::class,

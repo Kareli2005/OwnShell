@@ -8,7 +8,8 @@ beforeEach(function () {
         'ownshell.terminal.signing_secret' => str_repeat('s', 32),
     ]);
 
-    $this->owner = User::factory()->create(['username' => 'admin', 'password' => '12345678']);
+    $this->owner = User::factory()->create(['username' => 'admin']);
+    fakeServer(['admin' => '12345678']);
 });
 
 test('guests can not open the settings', function () {
@@ -19,44 +20,43 @@ test('everything is on one page', function () {
     $this->actingAs($this->owner)->get(route('settings'))->assertInertia(fn (Assert $page) => $page
         ->component('settings')
         ->where('account.username', 'admin')
-        ->where('features.0.enabled', true));
+        ->where('admin', true)
+        ->where('features.0.enabled', true)
+        ->has('access.ips'));
 });
 
-test('the username and password can be changed and used to log in', function () {
-    $this->actingAs($this->owner);
+test('members see only their own settings', function () {
+    $this->actingAs(User::factory()->member()->create())->get(route('settings'))->assertInertia(fn (Assert $page) => $page
+        ->where('admin', false)
+        ->where('features', [])
+        ->where('access', null));
 
-    $this->patch(route('settings.account'), ['name' => 'Me', 'username' => 'Boss', 'current_password' => '12345678'])
-        ->assertSessionHasNoErrors();
-    $this->put(route('settings.password'), [
-        'current_password' => '12345678',
-        'password' => 'A-new-long-passw0rd!',
-        'password_confirmation' => 'A-new-long-passw0rd!',
-    ])->assertSessionHasNoErrors();
-
-    $this->post(route('logout'));
-    $this->post(route('login.store'), ['username' => 'boss', 'password' => 'A-new-long-passw0rd!']);
-
-    $this->assertAuthenticatedAs($this->owner->fresh());
-    expect(User::count())->toBe(1);
+    $this->put(route('settings.features', 'terminal'), ['enabled' => false])->assertForbidden();
+    $this->put(route('access.ips'), ['ips' => []])->assertForbidden();
+    $this->get(route('environments.index'))->assertForbidden();
 });
 
-test('account changes need the current password', function () {
+test('the name can be changed but not the username', function () {
     $this->actingAs($this->owner)
-        ->patch(route('settings.account'), ['name' => 'Me', 'username' => 'boss', 'current_password' => 'wrong'])
-        ->assertSessionHasErrors('current_password');
+        ->patch(route('settings.account'), ['name' => 'Me', 'username' => 'boss'])
+        ->assertSessionHasNoErrors();
 
-    expect($this->owner->fresh()->username)->toBe('admin');
+    expect($this->owner->fresh())->name->toBe('Me')->username->toBe('admin');
 });
 
-test('deleting the account opens registration again', function () {
+test('resetting the accounts sets OwnShell up again', function () {
     $this->artisan('ownshell:reset-account --force')->assertSuccessful();
 
-    $this->get(route('login'))->assertRedirect(route('register'));
+    expect(User::count())->toBe(0);
+    $this->get(route('login'))->assertInertia(fn (Assert $page) => $page->where('settingUp', true));
 });
 
-test('the password can be confirmed with the owner password', function () {
+test('the password is confirmed with the password of the server account', function () {
     $this->actingAs($this->owner)
-        ->post(route('password.confirm.store'), ['password' => '12345678'])
+        ->post(route('password.confirm.store'), ['password' => 'wrong'])
+        ->assertSessionHasErrors();
+
+    $this->post(route('password.confirm.store'), ['password' => '12345678'])
         ->assertSessionHasNoErrors();
 });
 

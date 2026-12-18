@@ -1,20 +1,30 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir, userInfo } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import { WebSocket } from 'ws';
+import { AgentManager } from '../src/agent.ts';
 import { PtyManager } from '../src/ptyManager.ts';
-import { createServer } from '../src/server.ts';
+import { createServer, createWorkerServer } from '../src/server.ts';
+import { Workers } from '../src/workers.ts';
 
 const secret = 's'.repeat(32);
+const sockets = await mkdtemp(join(tmpdir(), 'ownshell-run-'));
+const workers = new Workers(sockets, join(sockets, '.login.sock'));
 
-test('a shell survives a reconnect', { timeout: 15_000 }, async () => {
+test('a shell survives a reconnect and runs in the worker of the user', { timeout: 15_000 }, async () => {
     const manager = new PtyManager();
-    const server = createServer({ host: '127.0.0.1', port: 0, secret, manager });
+    const worker = createWorkerServer(manager, new AgentManager());
+    worker.listen(join(sockets, `${userInfo().username}.sock`));
+    const server = createServer({ host: '127.0.0.1', port: 0, secret, workers });
     await once(server, 'listening');
     const { port } = server.address() as { port: number };
 
-    const payload = Buffer.from(JSON.stringify({ aud: 'terminal', sub: 1, cwd: '/tmp', exp: Date.now() / 1000 + 60 })).toString('base64url');
+    const claims = { aud: 'terminal', sub: 1, cwd: '/tmp', user: userInfo().username, exp: Date.now() / 1000 + 60 };
+    const payload = Buffer.from(JSON.stringify(claims)).toString('base64url');
     const token = `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
 
     const connect = async () => {
@@ -50,18 +60,27 @@ test('a shell survives a reconnect', { timeout: 15_000 }, async () => {
     send(second, 'terminal:attach');
     send(second, 'terminal:input', { data: 'echo still=$KEEP\n' });
     await again;
+    assert.equal(manager.size, 1);
 
     second.close();
     manager.closeAll();
     server.close();
+    worker.close();
 });
 
-test('other origins are refused', async () => {
-    const server = createServer({ host: '127.0.0.1', port: 0, secret, manager: new PtyManager() });
+test('other origins and tokens without a user are refused', async () => {
+    const server = createServer({ host: '127.0.0.1', port: 0, secret, workers });
     await once(server, 'listening');
     const { port } = server.address() as { port: number };
 
     const socket = new WebSocket(`ws://127.0.0.1:${port}/`, { origin: 'https://evil.test' });
     await once(socket, 'error');
+
+    const payload = Buffer.from(JSON.stringify({ aud: 'terminal', sub: 1, cwd: '/tmp', exp: Date.now() / 1000 + 60 })).toString('base64url');
+    const token = `${payload}.${createHmac('sha256', secret).update(payload).digest('base64url')}`;
+    const anonymous = new WebSocket(`ws://127.0.0.1:${port}/?token=${token}`, { origin: `http://127.0.0.1:${port}` });
+    await once(anonymous, 'error');
+
     server.close();
+    await rm(sockets, { recursive: true, force: true });
 });

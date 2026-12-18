@@ -4,6 +4,8 @@ import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 import type { SpawnOptions, SpawnedProcess } from '@anthropic-ai/claude-agent-sdk';
+import { execAs } from './containers.ts';
+import type { Identity } from './users.ts';
 
 const run = promisify(execFile);
 const PATH_PREFIX = 'PATH="$HOME/.local/bin:$PATH"; ';
@@ -20,6 +22,13 @@ export function agentEnvironment(): Record<string, string> {
 
 /** Reaches the Claude Code of this server or of one container. */
 export class AgentRuntime {
+    private user?: Identity;
+
+    /** With a user, commands in containers run as that user. */
+    constructor(user?: Identity) {
+        this.user = user;
+    }
+
     async status(container: string | null): Promise<Status> {
         const script = `${PATH_PREFIX}command -v claude && claude --version`;
 
@@ -41,7 +50,7 @@ export class AgentRuntime {
 
         return spawn(
             'docker',
-            ['exec', '-i', '-w', cwd!, ...variables, container, 'sh', '-c', `${PATH_PREFIX}exec claude "$@"`, 'claude', ...args],
+            ['exec', '-i', ...execAs(container, this.user), '-w', cwd!, ...variables, container, 'sh', '-c', `${PATH_PREFIX}exec claude "$@"`, 'claude', ...args],
             { env: agentEnvironment(), signal, stdio: ['pipe', 'pipe', 'ignore'] },
         );
     }
@@ -86,7 +95,7 @@ export class AgentRuntime {
     }
 
     private shell(container: string | null, script: string) {
-        const [file, args] = container ? ['docker', ['exec', container, 'sh', '-c', script]] : ['bash', ['-lc', script]];
+        const [file, args] = container ? ['docker', ['exec', ...execAs(container, this.user), container, 'sh', '-c', script]] : ['bash', ['-lc', script]];
 
         return run(file as string, args as string[], { env: agentEnvironment(), timeout: 20_000, maxBuffer: 32 * 1024 * 1024 });
     }

@@ -31,7 +31,7 @@ class TerminalTokenController extends Controller
         }
 
         return response()->json([
-            'token' => $tokens->terminal((int) $request->user()->id, $environment->path($data['project']), $environment->container),
+            'token' => $tokens->terminal($request->user(), $environment->path($data['project']), $environment->container),
         ]);
     }
 }

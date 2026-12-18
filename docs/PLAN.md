@@ -27,7 +27,7 @@ The product has moved beyond the original plan in several ways. Sections 2 to 16
 | :---- | :---- |
 | Claude Code runs only as a CLI in a terminal; no custom chat UI (2.4, 7.2) | Agent mode: a chat page with history, model and effort selection, auto mode, permission cards, queued and editable messages, grouped steps and diffs, usage and context panels, and a Files tab. It runs on the Claude Agent SDK in the sidecar (`terminal-sidecar/src/agent*.ts`, `app/Services/CodingAgent.php`) |
 | Attachments not planned | Images and files can be attached, pasted or dropped, stored in an uploads folder next to the projects, and previewed (images, CSV, Excel, Word, PDF, text) |
-| One owner set in environment variables (5.2) | First-visit registration, access rules (IP and location), two-factor login, owner reset commands |
+| One owner set in environment variables (5.2) | Sign-in with accounts of the server through PAM; the first sudo user becomes admin and allows other accounts. Files, git, terminals and the agent run as the signed-in account in a per-user worker; only a small login service runs as root. Two-factor login, IP and location rules, reset commands |
 | One projects root (5.2) | Environments: each has its own projects folder and optional Docker container; the default is `/projects` |
 | Settings in a JSON file (5.1) | SQLite through Laravel; Settings page covers authentication, account, features, appearance and network (domain, ports, certificates) |
 | Desktop and tablet only (2.4) | Phone, tablet and desktop layouts, and an installable PWA |

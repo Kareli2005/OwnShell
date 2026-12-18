@@ -5,9 +5,8 @@ use Illuminate\Support\Facades\Http;
 
 beforeEach(function () {
     config(['ownshell.terminal.signing_secret' => str_repeat('s', 32)]);
-    Http::fake(['*' => Http::response(['result' => null])]);
-
-    $this->owner = User::factory()->create(['password' => '12345678']);
+    $this->owner = User::factory()->create(['username' => 'owner']);
+    fakeServer(['owner' => '12345678']);
     $this->settings = [
         'current_password' => '12345678',
         'domain' => 'Shell.example.com',
@@ -36,12 +35,17 @@ test('the settings are handed to the service without the password', function () 
 test('the current password and a safe domain are needed', function (array $change, string $field) {
     $this->actingAs($this->owner)->putJson(route('network.update'), [...$this->settings, ...$change])
         ->assertJsonValidationErrorFor($field);
-    Http::assertNothingSent();
+    Http::assertNotSent(fn ($request) => $request['method'] === 'network.apply');
 })->with([
     'wrong password' => [['current_password' => 'wrong'], 'current_password'],
     'bad domain' => [['domain' => 'a.com; }'], 'domain'],
     'direct access off from elsewhere' => [['direct' => false], 'direct'],
 ]);
+
+test('only admins can change the address', function () {
+    $this->actingAs(User::factory()->member()->create())->getJson(route('network.show'))->assertForbidden();
+    $this->putJson(route('network.update'), $this->settings)->assertForbidden();
+});
 
 test('direct access can be turned off from the domain itself', function () {
     $this->actingAs($this->owner)

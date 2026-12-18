@@ -510,6 +510,11 @@ export class AgentManager {
         this.run = run;
     }
 
+    /** Whether any conversation is still kept. */
+    get busy(): boolean {
+        return this.chats.size > 0;
+    }
+
     attach(key: string, id: string, target: Target, listener: ChatListener): Chat {
         if (!isChatId(id)) {
             throw new Error('Unknown conversation.');
