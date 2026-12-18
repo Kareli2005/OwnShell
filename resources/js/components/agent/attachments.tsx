@@ -230,7 +230,7 @@ function FilePreview({
         const rows = preview.sheets[sheet]?.rows.slice(0, 500) ?? [];
 
         return (
-            <div className="flex min-h-0 flex-col gap-2">
+            <div className="flex min-h-0 min-w-0 flex-col gap-2">
                 {preview.sheets.length > 1 && (
                     <div className="flex gap-1 overflow-x-auto">
                         {preview.sheets.map((one, index) => (
@@ -245,7 +245,7 @@ function FilePreview({
                         ))}
                     </div>
                 )}
-                <div className="max-h-[75dvh] overflow-auto rounded-md border">
+                <div className="max-h-[75dvh] min-w-0 max-w-full overflow-auto rounded-md border">
                     <table className="text-sm">
                         <tbody>
                             {rows.map((row, index) => (
@@ -349,7 +349,7 @@ function SentFile({
             </button>
             <Dialog open={open} onOpenChange={setOpen}>
                 <DialogContent
-                    className="max-h-[90dvh] w-fit max-w-[95vw] min-w-[min(32rem,95vw)] gap-2 p-3 pt-10 sm:max-w-[95vw]"
+                    className="max-h-[90dvh] w-fit max-w-[95vw] min-w-[min(32rem,95vw)] grid-cols-[minmax(0,1fr)] gap-2 p-3 pt-10 sm:max-w-[95vw]"
                     aria-describedby={undefined}
                 >
                     <DialogTitle className="truncate text-sm">
