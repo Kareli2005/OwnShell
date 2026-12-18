@@ -103,6 +103,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const [away, setAway] = useState(false);
     const chat = useAgent(project, chatId);
     const files = useAttachments(project, chatId);
+    const addFiles = files.add;
     const [dropping, setDropping] = useState(false);
     const scroller = useRef<HTMLDivElement>(null);
     const follow = useRef(true);
@@ -134,6 +135,27 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         follow.current = true;
         scroller.current?.scrollTo({ top: scroller.current.scrollHeight });
     };
+
+    useEffect(() => {
+        const paste = (event: ClipboardEvent) => {
+            const target = event.target as HTMLElement | null;
+            const { files } = event.clipboardData ?? {};
+
+            if (
+                files?.length &&
+                !event.defaultPrevented &&
+                !target?.closest('input, textarea, [contenteditable]') &&
+                !event.clipboardData?.getData('text/plain')
+            ) {
+                event.preventDefault();
+                addFiles([...files]);
+            }
+        };
+
+        document.addEventListener('paste', paste);
+
+        return () => document.removeEventListener('paste', paste);
+    }, [addFiles]);
 
     useEffect(() => {
         if (!chat.running) {
@@ -366,7 +388,27 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         );
 
     return (
-        <div className="flex h-dvh flex-col overflow-hidden">
+        <div
+            className="flex h-dvh flex-col overflow-hidden"
+            onDragOver={(event) => {
+                if (event.dataTransfer.types.includes('Files')) {
+                    event.preventDefault();
+                    setDropping(true);
+                }
+            }}
+            onDragLeave={({ currentTarget, relatedTarget }) => {
+                if (!currentTarget.contains(relatedTarget as Node)) {
+                    setDropping(false);
+                }
+            }}
+            onDrop={(event) => {
+                if (event.dataTransfer.types.includes('Files')) {
+                    event.preventDefault();
+                    setDropping(false);
+                    files.add([...event.dataTransfer.files]);
+                }
+            }}
+        >
             <Head title={`${title ?? name} - Agent`} />
 
             <header
@@ -527,29 +569,9 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     />
                 )}
 
-                <main
-                    className="relative flex min-w-0 flex-1 flex-col"
-                    onDragOver={(event) => {
-                        if (event.dataTransfer.types.includes('Files')) {
-                            event.preventDefault();
-                            setDropping(true);
-                        }
-                    }}
-                    onDragLeave={({ currentTarget, relatedTarget }) => {
-                        if (!currentTarget.contains(relatedTarget as Node)) {
-                            setDropping(false);
-                        }
-                    }}
-                    onDrop={(event) => {
-                        if (event.dataTransfer.types.includes('Files')) {
-                            event.preventDefault();
-                            setDropping(false);
-                            files.add([...event.dataTransfer.files]);
-                        }
-                    }}
-                >
+                <main className="relative flex min-w-0 flex-1 flex-col">
                     {dropping && (
-                        <div className="pointer-events-none absolute inset-3 z-10 flex items-center justify-center rounded-xl border-2 border-dashed border-ring bg-background/80 font-medium">
+                        <div className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-ring bg-background/80 font-medium">
                             Drop files to attach them
                         </div>
                     )}
