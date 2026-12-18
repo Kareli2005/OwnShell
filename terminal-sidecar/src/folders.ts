@@ -2,6 +2,8 @@ import { constants } from 'node:fs';
 import { access, lstat, mkdir, readdir, realpath, rename, rm, rmdir, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
+export const UPLOADS = 'uploads';
+
 export type Project = { name: string; isRepository: boolean; modifiedAt: number };
 
 /** Create a projects folder when needed and return its real path. */
@@ -42,7 +44,7 @@ export async function listProjects(folder: string): Promise<Project[]> {
     const entries = await readdir(folder, { withFileTypes: true }).catch(() => {
         throw new Error(`Folder ${folder} can not be opened.`);
     });
-    const names = entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.')).map(({ name }) => name);
+    const names = entries.filter((entry) => entry.isDirectory() && !entry.name.startsWith('.') && entry.name !== UPLOADS).map(({ name }) => name);
     const projects = await Promise.all(names.map(async (name) => ({
         name,
         isRepository: await stat(join(folder, name, '.git')).then(() => true, () => false),
@@ -53,7 +55,7 @@ export async function listProjects(folder: string): Promise<Project[]> {
 }
 
 function assertName(name: string): void {
-    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(name)) {
+    if (!/^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/.test(name) || name === UPLOADS) {
         throw new Error('This is not a valid project name.');
     }
 }
@@ -99,6 +101,7 @@ export async function renameProject(folder: string, name: string, to: string): P
     await rename(path, join(root, to)).catch(() => {
         throw new Error('This project can not be renamed.');
     });
+    await rename(join(root, UPLOADS, name), join(root, UPLOADS, to)).catch(() => {});
 }
 
 /** Permanently erase a folder. Links inside it are not followed. */

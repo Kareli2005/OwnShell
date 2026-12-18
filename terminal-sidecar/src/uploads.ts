@@ -1,10 +1,13 @@
 import { randomBytes } from 'node:crypto';
 import { spawn } from 'node:child_process';
+import { posix } from 'node:path';
 import { agentEnvironment } from './agentRuntime.ts';
 
-const UPLOAD_LIMIT = 5 * 1024 * 1024;
+export const UPLOAD_LIMIT = 30 * 1024 * 1024;
 const NAME = /^[0-9a-f]{8}-[^/\\\p{Cc}]{1,60}$/u;
-const FOLDER = 'folder="$HOME/.ownshell/uploads/$1"; ';
+const OLD = '"$HOME/.ownshell/uploads/$2"';
+const READY = 'umask 077; mkdir -p "$1/chats" "$1/files"';
+const FIND = `folder="$1/chats/$2"; [ -f "$folder/$3" ] || folder=${OLD}; `;
 const OPENING = '<attached-files>';
 const CLOSING = '</attached-files>';
 
@@ -35,34 +38,42 @@ export function attachedIn(text: string): string[] | null {
         : null;
 }
 
-/** Keeps the files attached to conversations in the home folder of the server or a container. */
+/** The uploads folder of a project: a folder next to the projects, so it stays out of the source code. */
+export const uploadsRoot = (cwd: string) => posix.join(posix.dirname(cwd), 'uploads', posix.basename(cwd));
+
+/** Keeps the files of a project in the uploads folder of its environment. */
 export class Uploads {
-    /** Save a file under a new name and return that name. */
-    async save(container: string | null, chat: string, name: string, data: string): Promise<string> {
+    /** Create the uploads folder of a project with a place for chats and one for project files. */
+    async prepare(container: string | null, cwd: string): Promise<void> {
+        await this.run(container, READY, [uploadsRoot(cwd)]);
+    }
+
+    /** Save a file in the folder of a conversation and return its new name. */
+    async save(container: string | null, cwd: string, chat: string, name: string, data: string): Promise<string> {
         const content = Buffer.from(data, 'base64');
 
         if (content.length > UPLOAD_LIMIT) {
-            throw new Error('Files over 5 MB can not be attached.');
+            throw new Error('Files over 30 MB can not be attached.');
         }
 
         const clean = Array.from(name.replace(/[^\p{L}\p{M}\p{N}._ -]/gu, '_')).slice(-60).join('') || 'file';
         const stored = `${randomBytes(4).toString('hex')}-${clean}`;
 
-        await this.run(container, 'umask 077; mkdir -p "$folder" && cat > "$folder/$2"', [chat, stored], content);
+        await this.run(container, `${READY} && mkdir -p "$1/chats/$2" && cat > "$1/chats/$2/$3"`, [uploadsRoot(cwd), chat, stored], content);
 
         return stored;
     }
 
-    async path(container: string | null, chat: string, name: string): Promise<string> {
+    async path(container: string | null, cwd: string, chat: string, name: string): Promise<string> {
         this.check(name);
 
-        return (await this.run(container, 'test -f "$folder/$2" && printf %s "$folder/$2"', [chat, name])).toString();
+        return (await this.run(container, `${FIND}test -f "$folder/$3" && printf %s "$folder/$3"`, [uploadsRoot(cwd), chat, name])).toString();
     }
 
-    async read(container: string | null, chat: string, name: string): Promise<Buffer> {
+    async read(container: string | null, cwd: string, chat: string, name: string): Promise<Buffer> {
         this.check(name);
 
-        return this.run(container, 'cat -- "$folder/$2"', [chat, name]);
+        return this.run(container, `${FIND}cat -- "$folder/$3"`, [uploadsRoot(cwd), chat, name]);
     }
 
     private check(name: string): void {
@@ -72,11 +83,11 @@ export class Uploads {
     }
 
     private run(container: string | null, script: string, args: string[], input?: Buffer): Promise<Buffer> {
-        const shell = ['sh', '-c', FOLDER + script, 'sh', ...args];
+        const shell = ['sh', '-c', script, 'sh', ...args];
         const [file, ...rest] = container ? ['docker', 'exec', '-i', container, ...shell] : shell;
 
         return new Promise((resolve, reject) => {
-            const child = spawn(file, rest, { env: agentEnvironment(), timeout: 30_000, stdio: ['pipe', 'pipe', 'ignore'] });
+            const child = spawn(file, rest, { env: agentEnvironment(), timeout: 60_000, stdio: ['pipe', 'pipe', 'ignore'] });
             const output: Buffer[] = [];
 
             child.stdout.on('data', (chunk: Buffer) => output.push(chunk));

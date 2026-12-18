@@ -42,6 +42,38 @@ const INITIAL: State = {
     models: [],
 };
 
+const STORAGE_KEY = 'ownshell.agent.choices';
+const MODES: Mode[] = ['default', 'acceptEdits', 'plan', 'auto'];
+
+type Choices = { mode: Mode; model: string; effort: string };
+
+/** Read the mode, model and effort chosen before, on this browser. */
+function remembered(): Choices {
+    try {
+        const saved = JSON.parse(
+            window.localStorage.getItem(STORAGE_KEY) ?? '{}',
+        ) as Partial<Choices>;
+
+        return {
+            mode: MODES.includes(saved.mode as Mode)
+                ? (saved.mode as Mode)
+                : INITIAL.mode,
+            model: typeof saved.model === 'string' ? saved.model : '',
+            effort: typeof saved.effort === 'string' ? saved.effort : '',
+        };
+    } catch {
+        return { mode: INITIAL.mode, model: '', effort: '' };
+    }
+}
+
+const remember = (choices: Choices) => {
+    try {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(choices));
+    } catch {
+        // Private browsing can refuse storage; the choices then last for the page only.
+    }
+};
+
 const upsert = (items: Item[], item: Item) =>
     items.some(({ id }) => id === item.id)
         ? items.map((other) => (other.id === item.id ? item : other))
@@ -57,11 +89,11 @@ export function useAgent(project: [number, string], chatId: string) {
     const [error, setError] = useState<string | null>(null);
     const socket = useRef<WebSocket>(null);
     const queuedMode = useRef<Mode>(null);
-    const wanted = useRef({
-        mode: INITIAL.mode,
-        model: INITIAL.model,
-        effort: INITIAL.effort,
-    });
+    const wanted = useRef<Choices>(null as unknown as Choices);
+
+    if (wanted.current === null) {
+        wanted.current = remembered();
+    }
 
     const send = useCallback(
         (event: string, payload: object = {}) => {
@@ -145,11 +177,28 @@ export function useAgent(project: [number, string], chatId: string) {
                     if (payload.items!.length === 0) {
                         const choices = wanted.current;
 
-                        if (choices.model !== model) {
+                        const current = models?.find(
+                            ({ value, resolved }) =>
+                                value === model || resolved === model,
+                        );
+                        const known = models?.find(
+                            ({ value }) => value === choices.model,
+                        );
+
+                        if (
+                            choices.model !== model &&
+                            (choices.model === '' || known)
+                        ) {
                             send('agent:model', { model: choices.model });
                         }
 
-                        if (choices.effort !== effort) {
+                        if (
+                            choices.effort !== effort &&
+                            (choices.effort === '' ||
+                                (known ?? current)?.efforts.includes(
+                                    choices.effort,
+                                ))
+                        ) {
                             send('agent:effort', { effort: choices.effort });
                         }
                     }
@@ -213,6 +262,7 @@ export function useAgent(project: [number, string], chatId: string) {
         stop: () => send('agent:interrupt'),
         setMode: (mode: Mode) => {
             wanted.current.mode = mode;
+            remember(wanted.current);
             queuedMode.current = ready ? null : mode;
             setError(null);
             setState((current) => ({ ...current, mode }));
@@ -220,10 +270,12 @@ export function useAgent(project: [number, string], chatId: string) {
         },
         setModel: (model: string) => {
             wanted.current.model = model;
+            remember(wanted.current);
             send('agent:model', { model });
         },
         setEffort: (effort: string) => {
             wanted.current.effort = effort;
+            remember(wanted.current);
             send('agent:effort', { effort });
         },
         answer: (requestId: string, answer: Answer) =>
