@@ -13,7 +13,31 @@ type Buffer = {
     marks: string[];
 };
 
-export type Tab = { path: string; dirty: boolean };
+export type Tab = {
+    path: string;
+    dirty: boolean;
+    view?: 'preview' | 'binary';
+};
+
+const PREVIEW = new Set([
+    'png',
+    'jpg',
+    'jpeg',
+    'gif',
+    'webp',
+    'avif',
+    'bmp',
+    'ico',
+    'svg',
+    'mp4',
+    'webm',
+    'mp3',
+    'wav',
+    'ogg',
+    'pdf',
+]);
+
+const NOT_TEXT = ['This is not a text file.', 'Files over 2 MB'];
 
 const within = (path: string, parent: string) =>
     path === parent || path.startsWith(`${parent}/`);
@@ -52,7 +76,23 @@ export function useEditor(project: [number, string], onSaved?: () => void) {
         editor.current?.focus();
     };
 
+    const addView = (path: string, view: Tab['view']) =>
+        setTabs((all) =>
+            all.some((tab) => tab.path === path)
+                ? all
+                : [...all, { path, dirty: false, view }],
+        );
+
     const open = async (path: string) => {
+        const extension = path.split('.').pop()?.toLowerCase() ?? '';
+
+        if (PREVIEW.has(extension)) {
+            addView(path, 'preview');
+            activate(path);
+
+            return;
+        }
+
         if (!buffers.current.has(path)) {
             try {
                 const file = await api<{ content: string; version: string }>(
@@ -76,7 +116,14 @@ export function useEditor(project: [number, string], onSaved?: () => void) {
                     setTabs((all) => [...all, { path, dirty: false }]);
                 }
             } catch (error) {
-                toast.error((error as Error).message);
+                const { message } = error as Error;
+
+                if (NOT_TEXT.some((text) => message.startsWith(text))) {
+                    addView(path, 'binary');
+                    activate(path);
+                } else {
+                    toast.error(message);
+                }
 
                 return;
             }

@@ -40,6 +40,7 @@ export function createRpc(secret: string, closeShells: CloseShells, agents: Agen
         'files.all': (params) => files(params).all(),
         'files.upload': (params) => files(params).upload(String(params.path), String(params.data)),
         'files.read': (params) => files(params).read(String(params.path)),
+        'files.raw': (params) => files(params).raw(String(params.path)),
         'files.write': (params) =>
             files(params).write(String(params.path), String(params.content), params.version ? String(params.version) : null),
         'files.create': (params) => files(params).create(String(params.path), params.directory === true),

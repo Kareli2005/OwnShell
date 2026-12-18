@@ -4,6 +4,7 @@ import { basename, dirname, join } from 'node:path';
 import { listProjects } from './folders.ts';
 
 const SIZE_LIMIT = 2 * 1024 * 1024;
+const RAW_LIMIT = 25 * 1024 * 1024;
 const UPLOAD_LIMIT = 5 * 1024 * 1024;
 const FOUND_LIMIT = 5000;
 const SKIPPED = new Set(['.git', 'node_modules', 'vendor']);
@@ -93,6 +94,24 @@ export class ProjectFiles {
         }
 
         return { content: content.toString('utf8'), version: version(content) };
+    }
+
+    /** The bytes of any file as base64, for previews and downloads. */
+    async raw(path: string): Promise<{ data: string }> {
+        const file = await this.existing(path);
+        const info = await stat(file);
+
+        if (!info.isFile()) {
+            fail('This is not a file.');
+        }
+
+        if (info.size > RAW_LIMIT) {
+            fail('Files over 25 MB can not be previewed or downloaded here.');
+        }
+
+        const content = await readFile(file).catch(() => fail('This file can not be read.'));
+
+        return { data: content.toString('base64') };
     }
 
     /** Save a file, unless it changed on disk since it was read. */
