@@ -138,6 +138,52 @@ export function useAgent(project: [number, string], chatId: string) {
             socket.current = connection;
             connection.onopen = () => send('agent:attach');
 
+            let fresh = false;
+            let applied = false;
+
+            const restore = (current: State) => {
+                if (!fresh || applied) {
+                    return;
+                }
+
+                const choices = wanted.current;
+
+                if (choices.model === '' && choices.effort === '') {
+                    applied = true;
+
+                    return;
+                }
+
+                if (current.models.length === 0) {
+                    return;
+                }
+
+                applied = true;
+
+                const known = current.models.find(
+                    ({ value }) => value === choices.model,
+                );
+                const active = current.models.find(
+                    ({ value, resolved }) =>
+                        value === current.model || resolved === current.model,
+                );
+
+                if (
+                    choices.model !== current.model &&
+                    (choices.model === '' || known)
+                ) {
+                    send('agent:model', { model: choices.model });
+                }
+
+                if (
+                    choices.effort !== current.effort &&
+                    (choices.effort === '' ||
+                        (known ?? active)?.efforts.includes(choices.effort))
+                ) {
+                    send('agent:effort', { effort: choices.effort });
+                }
+            };
+
             connection.onmessage = ({ data }) => {
                 const { event, payload } = JSON.parse(String(data)) as Message;
 
@@ -173,35 +219,9 @@ export function useAgent(project: [number, string], chatId: string) {
                         send('agent:mode', { mode: wantedMode });
                     }
 
-                    // A new process starts with the defaults, so hand it the choices made before.
-                    if (payload.items!.length === 0) {
-                        const choices = wanted.current;
-
-                        const current = models?.find(
-                            ({ value, resolved }) =>
-                                value === model || resolved === model,
-                        );
-                        const known = models?.find(
-                            ({ value }) => value === choices.model,
-                        );
-
-                        if (
-                            choices.model !== model &&
-                            (choices.model === '' || known)
-                        ) {
-                            send('agent:model', { model: choices.model });
-                        }
-
-                        if (
-                            choices.effort !== effort &&
-                            (choices.effort === '' ||
-                                (known ?? current)?.efforts.includes(
-                                    choices.effort,
-                                ))
-                        ) {
-                            send('agent:effort', { effort: choices.effort });
-                        }
-                    }
+                    fresh = payload.items!.length === 0;
+                    applied = false;
+                    restore(next);
                 } else if (event === 'agent:error') {
                     setError(payload.message ?? 'The agent failed.');
                 } else if (payload.type === 'item') {
@@ -218,6 +238,7 @@ export function useAgent(project: [number, string], chatId: string) {
                     setUsage(payload.usage!);
                 } else {
                     setState(next);
+                    restore(next);
                 }
             };
 
