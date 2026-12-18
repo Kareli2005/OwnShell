@@ -16,7 +16,6 @@ import GitPanel, {
     STATUS_STYLE,
 } from '@/components/ide/git-panel';
 import AppLogo from '@/components/app-logo';
-import AppLogoIcon from '@/components/app-logo-icon';
 import FileTree from '@/components/ide/file-tree';
 import FileViewer from '@/components/ide/file-viewer';
 import QuickOpen from '@/components/ide/quick-open';
@@ -207,14 +206,18 @@ export default function Ide({
                         <Files />
                     </Button>
                 )}
-                <a
-                    href={dashboard().url}
-                    aria-label="Dashboard"
-                    className="flex shrink-0 items-center gap-1"
-                >
-                    {phone ? <AppLogoIcon className="size-6" /> : <AppLogo />}
-                </a>
-                <span className="text-muted-foreground">/</span>
+                {!phone && (
+                    <>
+                        <a
+                            href={dashboard().url}
+                            aria-label="Dashboard"
+                            className="flex shrink-0 items-center gap-1"
+                        >
+                            <AppLogo />
+                        </a>
+                        <span className="text-muted-foreground">/</span>
+                    </>
+                )}
                 <ProjectSwitcher project={project} groups={groups} mode="ide" />
                 {!phone && (
                     <span className="truncate text-muted-foreground">
