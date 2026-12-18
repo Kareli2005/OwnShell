@@ -685,7 +685,7 @@ export default function Agent({
                             <Button
                                 size="sm"
                                 variant="outline"
-                                className="shrink-0 pointer-coarse:h-10"
+                                className="shrink-0"
                                 onClick={() => open(uuid())}
                             >
                                 <Plus />
