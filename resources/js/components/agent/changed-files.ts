@@ -1,13 +1,13 @@
-import { relative, text } from "@/components/agent/describe";
-import type { Item } from "@/components/agent/types";
+import { relative, text } from '@/components/agent/describe';
+import type { Item } from '@/components/agent/types';
 
 export type Changed = {
     path: string;
-    action: "added" | "edited";
+    action: 'added' | 'edited';
     version: string;
 };
 
-const writers = ["Write", "Edit", "MultiEdit", "NotebookEdit"];
+const writers = ['Write', 'Edit', 'MultiEdit', 'NotebookEdit'];
 
 /** List the files the agent has written or edited, oldest change first. */
 export function changedFiles(items: Item[], root: string): Changed[] {
@@ -17,7 +17,7 @@ export function changedFiles(items: Item[], root: string): Changed[] {
         const file = text(input.file_path) || text(input.notebook_path);
 
         if (
-            kind !== "tool" ||
+            kind !== 'tool' ||
             !name ||
             !writers.includes(name) ||
             !file ||
@@ -32,7 +32,7 @@ export function changedFiles(items: Item[], root: string): Changed[] {
 
         found.set(path, {
             path,
-            action: before?.action ?? (name === "Write" ? "added" : "edited"),
+            action: before?.action ?? (name === 'Write' ? 'added' : 'edited'),
             version: id,
         });
     });
