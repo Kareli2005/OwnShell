@@ -38,6 +38,8 @@ type Props = {
     canRename: (path: string) => boolean;
     onGone: (path: string) => void;
     onChange: () => void;
+    /** Only browse: no new, rename, delete, move or upload. */
+    readOnly?: boolean;
 };
 
 type Tree = Props & {
@@ -144,7 +146,7 @@ function Row({
                     tree.active === path && 'bg-muted',
                     entry.directory && tree.over === path && 'bg-primary/15',
                 )}
-                draggable
+                draggable={!tree.readOnly}
                 onDragStart={(event) => {
                     event.dataTransfer.setData(DRAGGED, path);
                     event.dataTransfer.effectAllowed = 'move';
@@ -187,57 +189,62 @@ function Row({
                         </span>
                     )}
                 </button>
-                <span className="hidden shrink-0 animate-in fade-in-0 group-focus-within:flex group-hover:flex pointer-coarse:flex">
-                    {entry.directory && (
-                        <NewButtons
-                            project={tree.project}
-                            parent={path}
-                            onDone={(created, directory) => {
-                                tree.expand(path, true);
-                                tree.onChange();
+                {!tree.readOnly && (
+                    <span className="hidden shrink-0 animate-in fade-in-0 group-focus-within:flex group-hover:flex pointer-coarse:flex">
+                        {entry.directory && (
+                            <NewButtons
+                                project={tree.project}
+                                parent={path}
+                                onDone={(created, directory) => {
+                                    tree.expand(path, true);
+                                    tree.onChange();
 
-                                if (!directory) {
-                                    tree.onOpen(created);
+                                    if (!directory) {
+                                        tree.onOpen(created);
+                                    }
+                                }}
+                            />
+                        )}
+                        <NameDialog
+                            title={`Rename ${entry.name}`}
+                            description="Open tabs of it are closed."
+                            initial={entry.name}
+                            trigger={
+                                <Action aria-label={`Rename ${entry.name}`}>
+                                    <Pencil />
+                                </Action>
+                            }
+                            onSubmit={async (name) => {
+                                if (
+                                    name === entry.name ||
+                                    !tree.canRename(path)
+                                ) {
+                                    return;
                                 }
+
+                                await api(rename(tree.project), {
+                                    path,
+                                    to: join(parent, name),
+                                });
+                                tree.onGone(path);
+                                tree.onChange();
                             }}
                         />
-                    )}
-                    <NameDialog
-                        title={`Rename ${entry.name}`}
-                        description="Open tabs of it are closed."
-                        initial={entry.name}
-                        trigger={
-                            <Action aria-label={`Rename ${entry.name}`}>
-                                <Pencil />
-                            </Action>
-                        }
-                        onSubmit={async (name) => {
-                            if (name === entry.name || !tree.canRename(path)) {
-                                return;
-                            }
-
-                            await api(rename(tree.project), {
-                                path,
-                                to: join(parent, name),
-                            });
-                            tree.onGone(path);
-                            tree.onChange();
-                        }}
-                    />
-                    <ConfirmDelete
-                        name={entry.name}
-                        className="size-6"
-                        description={`This permanently deletes ${path}${entry.directory ? ' and everything in it' : ''}. It can not be undone.`}
-                        onDelete={async (confirmation) => {
-                            await api(destroy(tree.project), {
-                                path,
-                                confirmation,
-                            });
-                            tree.onGone(path);
-                            tree.onChange();
-                        }}
-                    />
-                </span>
+                        <ConfirmDelete
+                            name={entry.name}
+                            className="size-6"
+                            description={`This permanently deletes ${path}${entry.directory ? ' and everything in it' : ''}. It can not be undone.`}
+                            onDelete={async (confirmation) => {
+                                await api(destroy(tree.project), {
+                                    path,
+                                    confirmation,
+                                });
+                                tree.onGone(path);
+                                tree.onChange();
+                            }}
+                        />
+                    </span>
+                )}
             </div>
             {present && (
                 <Branch {...tree} open={open} path={path} depth={depth + 1} />
@@ -297,7 +304,7 @@ function Branch({
 }
 
 export default function FileTree(
-    props: Props & { onFind: () => void; onHide: () => void },
+    props: Props & { onFind?: () => void; onHide?: () => void },
 ) {
     const [expanded, setExpanded] = useState(new Set<string>());
     const [over, setOver] = useState<string>();
@@ -341,6 +348,10 @@ export default function FileTree(
     const dragOver = (event: DragEvent, folder: string) => {
         const { types } = event.dataTransfer;
 
+        if (props.readOnly) {
+            return;
+        }
+
         if (types.includes(DRAGGED) || types.includes('Files')) {
             event.preventDefault();
             event.stopPropagation();
@@ -349,6 +360,10 @@ export default function FileTree(
     };
 
     const drop = (event: DragEvent, folder: string) => {
+        if (props.readOnly) {
+            return;
+        }
+
         event.preventDefault();
         event.stopPropagation();
         setOver(undefined);
@@ -381,26 +396,30 @@ export default function FileTree(
                 <span className="flex-1 truncate font-medium">
                     {props.project[1]}
                 </span>
-                <Action
-                    aria-label="Open a file by name"
-                    title="Open a file (Ctrl+P)"
-                    onClick={props.onFind}
-                >
-                    <Search />
-                </Action>
-                <span className="flex" data-root-actions>
-                    <NewButtons
-                        project={props.project}
-                        parent=""
-                        onDone={(path, directory) => {
-                            props.onChange();
+                {props.onFind && (
+                    <Action
+                        aria-label="Open a file by name"
+                        title="Open a file (Ctrl+P)"
+                        onClick={props.onFind}
+                    >
+                        <Search />
+                    </Action>
+                )}
+                {!props.readOnly && (
+                    <span className="flex" data-root-actions>
+                        <NewButtons
+                            project={props.project}
+                            parent=""
+                            onDone={(path, directory) => {
+                                props.onChange();
 
-                            if (!directory) {
-                                props.onOpen(path);
-                            }
-                        }}
-                    />
-                </span>
+                                if (!directory) {
+                                    props.onOpen(path);
+                                }
+                            }}
+                        />
+                    </span>
+                )}
                 <Action
                     aria-label="Refresh files"
                     title="Refresh"
@@ -408,13 +427,15 @@ export default function FileTree(
                 >
                     <RefreshCw />
                 </Action>
-                <Action
-                    aria-label="Hide the files"
-                    title="Hide the files (Ctrl+B)"
-                    onClick={props.onHide}
-                >
-                    <PanelLeftClose />
-                </Action>
+                {props.onHide && (
+                    <Action
+                        aria-label="Hide the files"
+                        title="Hide the files (Ctrl+B)"
+                        onClick={props.onHide}
+                    >
+                        <PanelLeftClose />
+                    </Action>
+                )}
             </div>
             <div
                 className={cn(

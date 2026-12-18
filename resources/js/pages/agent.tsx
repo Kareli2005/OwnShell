@@ -13,7 +13,9 @@ import {
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SentFiles } from '@/components/agent/attachments';
-import { changedFiles } from '@/components/agent/changed-files';
+import type { Changed } from '@/components/agent/changed-files';
+import BranchMenu from '@/components/agent/branch-menu';
+import ProjectFiles from '@/components/agent/project-files';
 import ChatSkeleton from '@/components/agent/chat-skeleton';
 import ChatList from '@/components/agent/chat-list';
 import Composer from '@/components/agent/composer';
@@ -27,6 +29,7 @@ import type { Item, Session } from '@/components/agent/types';
 import UsagePanel from '@/components/agent/usage-panel';
 import { useAgent } from '@/components/agent/use-agent';
 import { useAttachments } from '@/components/agent/use-attachments';
+import { useGit } from '@/components/ide/use-git';
 import { useLayout } from '@/hooks/use-layout';
 import SideRail from '@/components/side-rail';
 import SlidePanel from '@/components/slide-panel';
@@ -100,16 +103,41 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const [sidebar, setSidebar] = useState(docked);
     const [details, setDetails] = useState(wide);
     const [shape, setShape] = useState({ layout, docked });
-    const [panel, setPanel] = useState<'usage' | 'files'>('usage');
+    const [panel, setPanel] = useState<'usage' | 'files' | 'changes'>('usage');
     const [away, setAway] = useState(false);
+    const [branchError, setBranchError] = useState('');
     const chat = useAgent(project, chatId);
+    const git = useGit(project);
+    const [revision, setRevision] = useState(0);
+    const gitRefresh = git.refresh;
     const files = useAttachments(project, chatId);
     const addFiles = files.add;
     const [dropping, setDropping] = useState(false);
     const scroller = useRef<HTMLDivElement>(null);
     const follow = useRef(true);
     const rows = toRows(chat.items);
-    const changed = changedFiles(chat.items, path);
+    const changed: Changed[] = [
+        ...(git.state?.staged ?? []).filter(
+            ({ path: file }) =>
+                !git.state?.changes.some((other) => other.path === file),
+        ),
+        ...(git.state?.changes ?? []),
+    ].map(({ path: file, status, additions, deletions }) => ({
+        path: file,
+        action:
+            status === 'D'
+                ? 'deleted'
+                : status === 'A' || status === '?'
+                  ? 'added'
+                  : 'edited',
+        version: `${status}:${additions}:${deletions}`,
+    }));
+    const layoutKey = git.state
+        ? [git.state.branch, ...changed.map(({ path: file }) => file)].join(
+              '\n',
+          )
+        : null;
+    const seen = useRef<string | null>(null);
     const waiting = chat.items.some(({ status }) => status === 'pending');
     const loading =
         !chat.ready &&
@@ -166,8 +194,22 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     useEffect(() => {
         if (!chat.running) {
             void refresh();
+            setRevision((value) => value + 1);
+            void gitRefresh();
         }
-    }, [chat.running, chatId, refresh]);
+    }, [chat.running, chatId, refresh, gitRefresh]);
+
+    useEffect(() => {
+        if (
+            layoutKey !== null &&
+            seen.current !== null &&
+            seen.current !== layoutKey
+        ) {
+            setRevision((value) => value + 1);
+        }
+
+        seen.current = layoutKey;
+    }, [layoutKey]);
 
     useEffect(() => {
         const url = new URL(window.location.href);
@@ -188,9 +230,9 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     const composer = (
         <div className="mx-auto w-full max-w-3xl space-y-2">
-            {chat.error && (
+            {(chat.error || branchError) && (
                 <p className="text-center text-sm text-destructive-foreground">
-                    {chat.error}
+                    {chat.error || branchError}
                 </p>
             )}
             <Composer
@@ -354,7 +396,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
         </aside>
     );
 
-    const toggle = (next: 'usage' | 'files') => {
+    const toggle = (next: 'usage' | 'files' | 'changes') => {
         if (details && panel === next) {
             setDetails(false);
         } else {
@@ -368,7 +410,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
             className="mb-3 flex gap-1 rounded-lg bg-muted p-1 text-sm"
             role="tablist"
         >
-            {(['usage', 'files'] as const).map((tab) => (
+            {(['usage', 'files', 'changes'] as const).map((tab) => (
                 <button
                     key={tab}
                     type="button"
@@ -381,7 +423,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     )}
                 >
                     {tab}
-                    {tab === 'files' && changed.length > 0 && (
+                    {tab === 'changes' && changed.length > 0 && (
                         <span className="ml-1 text-xs text-muted-foreground">
                             {changed.length}
                         </span>
@@ -393,7 +435,18 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     const usage =
         panel === 'files' ? (
-            <FilesPanel project={project} files={changed} />
+            <ProjectFiles
+                project={project}
+                revision={revision}
+                marks={git.marks}
+                onRefresh={() => setRevision((value) => value + 1)}
+            />
+        ) : panel === 'changes' ? (
+            <FilesPanel
+                project={project}
+                files={changed}
+                empty="Files changed, added or removed on this branch appear here."
+            />
         ) : (
             <UsagePanel usage={chat.usage} ready={chat.ready} model={model} />
         );
@@ -454,6 +507,14 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     </span>
                 )}
                 <span className="ml-auto" />
+                <BranchMenu
+                    project={project}
+                    state={git.state}
+                    error={git.error}
+                    onRefresh={git.refresh}
+                    disabled={chat.running}
+                    onError={setBranchError}
+                />
                 {!chat.ready && (
                     <Spinner
                         className="shrink-0 text-muted-foreground"
@@ -482,9 +543,6 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     onClick={() => toggle('files')}
                 >
                     <Files />
-                    {changed.length > 0 && (
-                        <span className="tabular-nums">{changed.length}</span>
-                    )}
                 </Button>
                 <Button
                     size="sm"
@@ -679,7 +737,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     <SlidePanel
                         open={details}
                         side="right"
-                        size={panel === 'files' ? '30rem' : '18rem'}
+                        size={panel !== 'usage' ? '30rem' : '18rem'}
                         className="max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10"
                     >
                         <aside className="flex h-full flex-col border-l bg-background p-3">
@@ -701,18 +759,24 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                             phone
                                 ? cn(
                                       'rounded-t-2xl',
-                                      panel === 'files'
+                                      panel !== 'usage'
                                           ? 'h-[88dvh]'
                                           : 'max-h-[80dvh]',
                                   )
-                                : panel === 'files'
+                                : panel !== 'usage'
                                   ? 'w-[28rem] max-w-full'
                                   : 'w-80',
                         )}
                         aria-describedby={undefined}
                     >
                         <SheetTitle className="p-4 pb-1">
-                            {panel === 'files' ? 'Files' : 'Usage'}
+                            {
+                                {
+                                    usage: 'Usage',
+                                    files: 'Files',
+                                    changes: 'Changes',
+                                }[panel]
+                            }
                         </SheetTitle>
                         <div className="flex min-h-0 flex-1 flex-col overflow-hidden p-3">
                             {tabs}

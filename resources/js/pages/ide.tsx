@@ -9,7 +9,7 @@ import {
     SquareTerminal,
     X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import GitPanel, {
     Counts,
     STATUS_LABEL,
@@ -131,6 +131,27 @@ export default function Ide({
     const { active } = editor;
     const { mark } = editor;
     const { stamp } = git;
+
+    const layoutKey = git.state
+        ? [
+              git.state.branch,
+              ...git.state.staged.map(({ path }) => path),
+              ...git.state.changes.map(({ path }) => path),
+          ].join('\n')
+        : null;
+    const seen = useRef<string | null>(null);
+
+    useEffect(() => {
+        if (
+            layoutKey !== null &&
+            seen.current !== null &&
+            seen.current !== layoutKey
+        ) {
+            setRevision((value) => value + 1);
+        }
+
+        seen.current = layoutKey;
+    }, [layoutKey]);
 
     useEffect(() => {
         if (!active) {
