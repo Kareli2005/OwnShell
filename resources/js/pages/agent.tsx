@@ -1,4 +1,4 @@
-import { Head, router } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
 import {
     ArrowDown,
     Code,
@@ -234,11 +234,11 @@ export default function Agent({
     useEffect(() => {
         const url = new URL(window.location.href);
         url.searchParams.set('chat', chatId);
-        router.replace({
-            url: url.pathname + url.search,
-            preserveState: true,
-            preserveScroll: true,
-        });
+        window.history.replaceState(
+            window.history.state,
+            '',
+            url.pathname + url.search,
+        );
         follow.current = true;
     }, [chatId]);
 
