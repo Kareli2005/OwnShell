@@ -655,7 +655,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     <SlidePanel
                         open={details}
                         side="right"
-                        size="18rem"
+                        size={panel === "files" ? "30rem" : "18rem"}
                         className="max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10"
                     >
                         <aside className="flex h-full flex-col border-l bg-background p-3">
