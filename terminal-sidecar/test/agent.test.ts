@@ -190,6 +190,7 @@ test('sends attached files and shows them again later', async () => {
         assert.ok((await stat(`${UPLOADS}/files`)).isDirectory());
         assert.deepEqual(await manager.image(null, CWD, ID, image), { type: 'image/png', data: png.toString('base64') });
         await assert.rejects(manager.image(null, CWD, ID, text), /not an image/);
+        assert.deepEqual(await manager.file(null, CWD, ID, text), { data: Buffer.from('hi').toString('base64') });
         await assert.rejects(manager.image(null, CWD, ID, '../secret'), /Unknown/);
 
         await chat.send('look', [image, text]);

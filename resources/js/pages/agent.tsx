@@ -600,18 +600,18 @@ export default function Agent({
                             <Menu />
                         </Button>
                     )}
-                    <a
-                        href={dashboard().url}
-                        aria-label="Dashboard"
-                        className="flex shrink-0 items-center gap-1"
-                    >
-                        {phone ? (
-                            <AppLogoIcon className="size-6" />
-                        ) : (
-                            <AppLogo />
-                        )}
-                    </a>
-                    <span className="text-muted-foreground">/</span>
+                    {!phone && (
+                        <>
+                            <a
+                                href={dashboard().url}
+                                aria-label="Dashboard"
+                                className="flex shrink-0 items-center gap-1"
+                            >
+                                <AppLogo />
+                            </a>
+                            <span className="text-muted-foreground">/</span>
+                        </>
+                    )}
                     <ProjectSwitcher
                         project={project}
                         groups={groups}

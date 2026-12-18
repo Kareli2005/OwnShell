@@ -77,6 +77,25 @@ class AgentController extends Controller
         ]);
     }
 
+    public function file(Request $request, Environment $environment, string $project): HttpResponse
+    {
+        $this->check($environment, $project);
+
+        $data = $request->validate(['chat' => ['required', 'uuid'], 'name' => ['required', 'string', 'max:255']]);
+
+        try {
+            $file = $this->agent->file($environment, $project, $data['chat'], $data['name']);
+        } catch (AgentException) {
+            abort(404);
+        }
+
+        return response((string) base64_decode($file['data']), 200, [
+            'Content-Type' => 'application/octet-stream',
+            'X-Content-Type-Options' => 'nosniff',
+            'Cache-Control' => 'private, max-age=86400',
+        ]);
+    }
+
     public function token(Request $request, Environment $environment, string $project, Environments $environments, TerminalTokenService $tokens): JsonResponse
     {
         $this->check($environment, $project);

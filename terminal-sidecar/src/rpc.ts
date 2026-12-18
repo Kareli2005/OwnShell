@@ -32,6 +32,8 @@ export function createRpc(secret: string, closeShells: CloseShells, agents: Agen
             agents.upload(container ? String(container) : null, String(cwd), String(chat), String(name), String(data)),
         'agent.image': ({ container, cwd, chat, name }) =>
             agents.image(container ? String(container) : null, String(cwd), String(chat), String(name)),
+        'agent.file': ({ container, cwd, chat, name }) =>
+            agents.file(container ? String(container) : null, String(cwd), String(chat), String(name)),
         'system.stats': () => stats.current(),
         'network.status': () => network.status(),
         'network.apply': (params) => network.apply(params as unknown as NetworkInput),
