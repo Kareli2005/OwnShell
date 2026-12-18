@@ -1,4 +1,4 @@
-import { Download, FilePen, FilePlus } from 'lucide-react';
+import { Download, FileMinus, FilePen, FilePlus } from 'lucide-react';
 import { lazy, Suspense, useEffect, useState } from 'react';
 import CopyButton from '@/components/agent/copy-button';
 import type { Changed } from '@/components/agent/changed-files';
@@ -20,27 +20,28 @@ function download(path: string, content: string) {
     URL.revokeObjectURL(link.href);
 }
 
-type Props = { project: [number, string]; files: Changed[] };
+type Preview = {
+    project: [number, string];
+    path: string;
+    version: string;
+    removed?: boolean;
+};
 
-/** Shows the files the agent changed and what they contain now. */
-export default function FilesPanel({ project, files }: Props) {
+/** Shows what a file contains now, with copy and download. */
+export function FilePreview({ project, path, version, removed }: Preview) {
     const [environment, name] = project;
-    const [picked, setPicked] = useState<string>();
     const [loaded, setLoaded] = useState<{ key: string; content: string }>();
     const [failed, setFailed] = useState<string>();
-    const current = files.find(({ path }) => path === picked) ?? files.at(-1);
-    const key = current ? `${current.path}:${current.version}` : '';
+    const key = `${path}:${version}`;
 
     useEffect(() => {
-        if (!current) {
+        if (removed) {
             return;
         }
 
         let live = true;
 
-        api<{ content: string }>(
-            show([environment, name], { query: { path: current.path } }),
-        )
+        api<{ content: string }>(show([environment, name], { query: { path } }))
             .then(({ content }) => {
                 if (live) {
                     setFailed(undefined);
@@ -52,27 +53,82 @@ export default function FilesPanel({ project, files }: Props) {
         return () => {
             live = false;
         };
-    }, [key, current, environment, name]);
+    }, [key, path, removed, environment, name]);
+
+    const text = loaded?.key === key ? loaded.content : null;
+
+    return (
+        <>
+            <div className="flex shrink-0 items-center gap-1">
+                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
+                    {path}
+                </span>
+                {!removed && text !== null && (
+                    <>
+                        <CopyButton text={() => text} />
+                        <Button
+                            variant="ghost"
+                            size="icon"
+                            className="size-7 text-muted-foreground"
+                            aria-label="Download"
+                            title="Download"
+                            onClick={() => download(path, text)}
+                        >
+                            <Download />
+                        </Button>
+                    </>
+                )}
+            </div>
+            <div className="min-h-64 flex-1 overflow-hidden rounded-lg border">
+                {removed ? (
+                    <p className="p-3 text-sm text-muted-foreground">
+                        This file was removed.
+                    </p>
+                ) : failed ? (
+                    <p className="p-3 text-sm text-destructive-foreground">
+                        {failed}
+                    </p>
+                ) : text !== null ? (
+                    <Suspense fallback={<Spinner className="m-3" />}>
+                        <FileViewer path={path} content={text} />
+                    </Suspense>
+                ) : (
+                    <Spinner className="m-3 text-muted-foreground" />
+                )}
+            </div>
+        </>
+    );
+}
+
+type Props = {
+    project: [number, string];
+    files: Changed[];
+    empty: string;
+};
+
+/** Lists changed files and shows what the picked one contains now. */
+export default function FilesPanel({ project, files, empty }: Props) {
+    const [picked, setPicked] = useState<string>();
+    const current = files.find(({ path }) => path === picked) ?? files.at(-1);
 
     useEffect(() => {
         setPicked(undefined);
     }, [files.at(-1)?.path]);
 
     if (!current) {
-        return (
-            <p className="text-sm text-muted-foreground">
-                Files the agent adds or changes appear here.
-            </p>
-        );
+        return <p className="text-sm text-muted-foreground">{empty}</p>;
     }
-
-    const text = loaded?.key === key ? loaded.content : null;
 
     return (
         <div className="flex h-full min-h-0 flex-col gap-3">
             <ul className="max-h-28 shrink-0 space-y-0.5 overflow-y-auto sm:max-h-40">
                 {files.map(({ path, action }) => {
-                    const Icon = action === 'added' ? FilePlus : FilePen;
+                    const Icon =
+                        action === 'added'
+                            ? FilePlus
+                            : action === 'deleted'
+                              ? FileMinus
+                              : FilePen;
 
                     return (
                         <li key={path}>
@@ -89,12 +145,20 @@ export default function FilesPanel({ project, files }: Props) {
                                 <Icon
                                     className={cn(
                                         'size-4 shrink-0',
-                                        action === 'added'
-                                            ? 'text-emerald-600 dark:text-emerald-400'
-                                            : 'text-muted-foreground',
+                                        action === 'added' &&
+                                            'text-emerald-600 dark:text-emerald-400',
+                                        action === 'deleted' &&
+                                            'text-red-600 dark:text-red-400',
+                                        action === 'edited' &&
+                                            'text-muted-foreground',
                                     )}
                                 />
-                                <span className="min-w-0 flex-1 truncate font-mono">
+                                <span
+                                    className={cn(
+                                        'min-w-0 flex-1 truncate font-mono',
+                                        action === 'deleted' && 'line-through',
+                                    )}
+                                >
                                     {path}
                                 </span>
                             </button>
@@ -102,39 +166,12 @@ export default function FilesPanel({ project, files }: Props) {
                     );
                 })}
             </ul>
-            <div className="flex shrink-0 items-center gap-1">
-                <span className="min-w-0 flex-1 truncate font-mono text-xs text-muted-foreground">
-                    {current.path}
-                </span>
-                {text !== null && (
-                    <>
-                        <CopyButton text={() => text} />
-                        <Button
-                            variant="ghost"
-                            size="icon"
-                            className="size-7 text-muted-foreground"
-                            aria-label="Download"
-                            title="Download"
-                            onClick={() => download(current.path, text)}
-                        >
-                            <Download />
-                        </Button>
-                    </>
-                )}
-            </div>
-            <div className="min-h-64 flex-1 overflow-hidden rounded-lg border">
-                {failed ? (
-                    <p className="p-3 text-sm text-destructive-foreground">
-                        {failed}
-                    </p>
-                ) : text !== null ? (
-                    <Suspense fallback={<Spinner className="m-3" />}>
-                        <FileViewer path={current.path} content={text} />
-                    </Suspense>
-                ) : (
-                    <Spinner className="m-3 text-muted-foreground" />
-                )}
-            </div>
+            <FilePreview
+                project={project}
+                path={current.path}
+                version={current.version}
+                removed={current.action === 'deleted'}
+            />
         </div>
     );
 }

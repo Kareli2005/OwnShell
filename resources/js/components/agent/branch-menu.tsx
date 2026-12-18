@@ -1,6 +1,6 @@
-import { GitBranch } from "lucide-react";
-import { useCallback, useEffect, useState } from "react";
-import { useGit } from "@/components/ide/use-git";
+import { GitBranch } from 'lucide-react';
+import { useCallback, useEffect, useState } from 'react';
+import type { GitStatus } from '@/components/ide/use-git';
 import {
     Select,
     SelectContent,
@@ -9,21 +9,30 @@ import {
     SelectLabel,
     SelectTrigger,
     SelectValue,
-} from "@/components/ui/select";
-import { api } from "@/lib/api";
-import { branches as branchesRoute, checkout } from "@/routes/ide/git";
+} from '@/components/ui/select';
+import { api } from '@/lib/api';
+import { branches as branchesRoute, checkout } from '@/routes/ide/git';
 
 type Branches = { current: string | null; local: string[]; remote: string[] };
 
 type Props = {
     project: [number, string];
+    state?: GitStatus;
+    error?: string;
+    onRefresh: () => Promise<void>;
     disabled: boolean;
     onError: (message: string) => void;
 };
 
 /** Show the project's branches and switch to the selected one. */
-export default function BranchMenu({ project, disabled, onError }: Props) {
-    const { state, refresh, error } = useGit(project);
+export default function BranchMenu({
+    project,
+    state,
+    error,
+    onRefresh: refresh,
+    disabled,
+    onError,
+}: Props) {
     const [branches, setBranches] = useState<Branches>();
     const [busy, setBusy] = useState(false);
     const repository = state?.repository ?? false;
@@ -60,12 +69,12 @@ export default function BranchMenu({ project, disabled, onError }: Props) {
     }
 
     const remote = (branches?.remote ?? [])
-        .map((name) => name.split("/").slice(1).join("/"))
+        .map((name) => name.split('/').slice(1).join('/'))
         .filter((name) => name && !branches?.local.includes(name));
 
     const change = async (next: string) => {
         setBusy(true);
-        onError("");
+        onError('');
 
         try {
             await api(checkout(project), { branch: next, create: false });
@@ -74,7 +83,7 @@ export default function BranchMenu({ project, disabled, onError }: Props) {
             onError(
                 error instanceof Error
                     ? error.message
-                    : "Could not switch the branch.",
+                    : 'Could not switch the branch.',
             );
         } finally {
             setBusy(false);
@@ -83,18 +92,18 @@ export default function BranchMenu({ project, disabled, onError }: Props) {
 
     return (
         <Select
-            value={branches?.current ?? branch ?? ""}
+            value={branches?.current ?? branch ?? ''}
             onValueChange={(next) => void change(next)}
             disabled={disabled || busy}
         >
             <SelectTrigger
                 size="sm"
                 aria-label="Branch"
-                title={disabled ? "Wait for the agent to finish" : "Branch"}
+                title={disabled ? 'Wait for the agent to finish' : 'Branch'}
                 className="min-w-0 shrink gap-1 pointer-coarse:h-10"
             >
                 <GitBranch className="size-4 shrink-0" />
-                <SelectValue placeholder={branch ?? "No branch"} />
+                <SelectValue placeholder={branch ?? 'No branch'} />
             </SelectTrigger>
             <SelectContent align="end">
                 {branches && branches.local.length > 0 && (
