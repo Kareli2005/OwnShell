@@ -478,104 +478,150 @@ export default function Agent({ projectName: name, environment, path }: Props) {
             <header
                 className={cn(
                     'flex items-center gap-3 border-b px-3 py-2 text-sm',
-                    phone && 'gap-1 px-1.5 py-1',
+                    phone && 'flex-col items-stretch gap-0 px-1.5 py-1',
                 )}
             >
-                {phone && (
-                    <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-11"
-                        aria-label="Show the chats"
-                        onClick={() => setSidebar(true)}
-                    >
-                        <Menu />
-                    </Button>
-                )}
-                <a
-                    href={dashboard().url}
-                    aria-label="Dashboard"
-                    className="flex shrink-0 items-center gap-1"
-                >
-                    {phone ? <AppLogoIcon className="size-6" /> : <AppLogo />}
-                </a>
-                <span className="text-muted-foreground">/</span>
-                <span className="min-w-0 truncate font-medium">{name}</span>
-                {!phone && (
-                    <span className="truncate text-muted-foreground">
-                        {environment.name}
-                    </span>
-                )}
-                <span className="ml-auto" />
-                <BranchMenu
-                    project={project}
-                    state={git.state}
-                    error={git.error}
-                    onRefresh={git.refresh}
-                    disabled={chat.running}
-                    onError={setBranchError}
-                />
-                {!chat.ready && (
-                    <Spinner
-                        className="shrink-0 text-muted-foreground"
-                        aria-label="Connecting"
-                    />
-                )}
-                {phone && (
-                    <Button
-                        size="icon"
-                        variant="ghost"
-                        className="size-11"
-                        aria-label="New chat"
-                        onClick={() => open(uuid())}
-                    >
-                        <Plus />
-                    </Button>
-                )}
-                <Button
-                    size="sm"
-                    variant={
-                        details && panel === 'files' ? 'secondary' : 'outline'
-                    }
-                    className="pointer-coarse:h-10"
-                    aria-pressed={details && panel === 'files'}
-                    aria-label="Files"
-                    onClick={() => toggle('files')}
-                >
-                    <Files />
-                </Button>
-                <Button
-                    size="sm"
-                    variant={
-                        details && panel === 'usage' ? 'secondary' : 'outline'
-                    }
-                    className="pointer-coarse:h-10"
-                    aria-pressed={details && panel === 'usage'}
-                    aria-label="Usage"
-                    onClick={() => toggle('usage')}
-                >
-                    <Gauge />
-                    {!phone ? (
-                        <span className="tabular-nums">{usageSummary}</span>
-                    ) : (
-                        context && (
-                            <span className="tabular-nums">
-                                {Math.round(context.percent)}%
-                            </span>
-                        )
+                <div
+                    className={cn(
+                        'flex min-w-0 items-center gap-3',
+                        phone ? 'gap-1' : 'contents',
                     )}
-                </Button>
-                <Button
-                    size="sm"
-                    variant="outline"
-                    className="pointer-coarse:h-10"
-                    asChild
                 >
-                    <a href={ide(project).url} aria-label="IDE mode">
-                        <Code />
-                        {!phone && <span>IDE mode</span>}
+                    {phone && (
+                        <Button
+                            size="icon"
+                            variant="ghost"
+                            className="size-11"
+                            aria-label="Show the chats"
+                            onClick={() => setSidebar(true)}
+                        >
+                            <Menu />
+                        </Button>
+                    )}
+                    <a
+                        href={dashboard().url}
+                        aria-label="Dashboard"
+                        className="flex shrink-0 items-center gap-1"
+                    >
+                        {phone ? (
+                            <AppLogoIcon className="size-6" />
+                        ) : (
+                            <AppLogo />
+                        )}
                     </a>
-                </Button>
+                    <span className="text-muted-foreground">/</span>
+                    <span className="min-w-0 truncate font-medium">{name}</span>
+                    {!phone && (
+                        <span className="truncate text-muted-foreground">
+                            {environment.name}
+                        </span>
+                    )}
+                    <span className="ml-auto" />
+                    {phone && (
+                        <>
+                            {!chat.ready && (
+                                <Spinner
+                                    className="shrink-0 text-muted-foreground"
+                                    aria-label="Connecting"
+                                />
+                            )}
+                            <Button
+                                size="icon"
+                                variant="ghost"
+                                className="size-11"
+                                aria-label="New chat"
+                                onClick={() => open(uuid())}
+                            >
+                                <Plus />
+                            </Button>
+                            <Button
+                                size="icon"
+                                variant="ghost"
+                                className="size-11"
+                                asChild
+                            >
+                                <a
+                                    href={ide(project).url}
+                                    aria-label="IDE mode"
+                                >
+                                    <Code />
+                                </a>
+                            </Button>
+                        </>
+                    )}
+                </div>
+                <div
+                    className={cn(
+                        'flex min-w-0 items-center gap-3',
+                        phone ? 'gap-1.5 pb-1' : 'contents',
+                    )}
+                >
+                    <BranchMenu
+                        project={project}
+                        state={git.state}
+                        error={git.error}
+                        onRefresh={git.refresh}
+                        disabled={chat.running}
+                        onError={setBranchError}
+                    />
+                    {!phone && !chat.ready && (
+                        <Spinner
+                            className="shrink-0 text-muted-foreground"
+                            aria-label="Connecting"
+                        />
+                    )}
+                    {phone && <span className="ml-auto" />}
+                    <Button
+                        size="sm"
+                        variant={
+                            details && panel === 'files'
+                                ? 'secondary'
+                                : 'outline'
+                        }
+                        className="pointer-coarse:h-10"
+                        aria-pressed={details && panel === 'files'}
+                        aria-label="Files"
+                        onClick={() => toggle('files')}
+                    >
+                        <Files />
+                    </Button>
+                    <Button
+                        size="sm"
+                        variant={
+                            details && panel === 'usage'
+                                ? 'secondary'
+                                : 'outline'
+                        }
+                        className="pointer-coarse:h-10"
+                        aria-pressed={details && panel === 'usage'}
+                        aria-label="Usage"
+                        onClick={() => toggle('usage')}
+                    >
+                        <Gauge />
+                        {!phone ? (
+                            <span className="tabular-nums">{usageSummary}</span>
+                        ) : (
+                            context && (
+                                <span className="tabular-nums">
+                                    {Math.round(context.percent)}%
+                                </span>
+                            )
+                        )}
+                    </Button>
+                    {!phone && (
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="pointer-coarse:h-10"
+                            asChild
+                        >
+                            <a href={ide(project).url} aria-label="IDE mode">
+                                <Code />
+                                <span>IDE mode</span>
+                            </a>
+                        </Button>
+                    )}
+                </div>
             </header>
 
             <div className="relative flex min-h-0 flex-1">
