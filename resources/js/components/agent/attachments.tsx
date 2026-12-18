@@ -60,7 +60,7 @@ function SentFile({ url, name }: { url: string; name: string }) {
     const label = name.replace(/^[0-9a-f]{8}-/, '');
 
     return image ? (
-        <a href={url} target="_blank" rel="noopener" title={label}>
+        <a href={url} title={label}>
             <img
                 src={url}
                 alt={label}
