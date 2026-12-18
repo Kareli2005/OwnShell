@@ -9,6 +9,7 @@ import {
     PanelLeftOpen,
     Plus,
     RefreshCw,
+    Upload,
 } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { SentFiles } from '@/components/agent/attachments';
@@ -567,8 +568,18 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
                 <main className="relative flex min-w-0 flex-1 flex-col">
                     {dropping && (
-                        <div className="pointer-events-none fixed inset-3 z-50 flex items-center justify-center rounded-xl border-2 border-dashed border-ring bg-background/80 font-medium">
-                            Drop files to attach them
+                        <div className="pointer-events-none fixed inset-3 z-50 flex animate-in items-center justify-center rounded-2xl border-2 border-dashed border-primary/60 bg-background/80 backdrop-blur-sm duration-150 fade-in-0 zoom-in-98">
+                            <div className="flex flex-col items-center gap-3 text-center">
+                                <span className="flex size-14 animate-bounce items-center justify-center rounded-full bg-primary/10 text-primary">
+                                    <Upload className="size-6" />
+                                </span>
+                                <p className="text-lg font-semibold">
+                                    Drop to attach
+                                </p>
+                                <p className="text-sm text-muted-foreground">
+                                    Images, documents and other files
+                                </p>
+                            </div>
                         </div>
                     )}
                     {loading ? (
