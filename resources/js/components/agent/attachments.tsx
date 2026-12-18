@@ -1,6 +1,7 @@
 import { FileText, X } from 'lucide-react';
 import { useState } from 'react';
 import type { Attachment } from '@/components/agent/use-attachments';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { show } from '@/routes/agent/files';
 
@@ -57,17 +58,33 @@ export function PendingFiles({
 
 function SentFile({ url, name }: { url: string; name: string }) {
     const [image, setImage] = useState(/\.(png|jpe?g|gif|webp)$/i.test(name));
+    const [open, setOpen] = useState(false);
     const label = name.replace(/^[0-9a-f]{8}-/, '');
 
     return image ? (
-        <a href={url} title={label}>
-            <img
-                src={url}
-                alt={label}
-                className="max-h-48 max-w-full rounded-lg border object-contain"
-                onError={() => setImage(false)}
-            />
-        </a>
+        <>
+            <button type="button" title={label} onClick={() => setOpen(true)}>
+                <img
+                    src={url}
+                    alt={label}
+                    className="max-h-48 max-w-full rounded-lg border object-contain"
+                    onError={() => setImage(false)}
+                />
+            </button>
+            <Dialog open={open} onOpenChange={setOpen}>
+                <DialogContent
+                    className="max-h-[90dvh] w-fit max-w-[95vw] gap-2 p-3 pt-10 sm:max-w-[95vw]"
+                    aria-describedby={undefined}
+                >
+                    <DialogTitle className="sr-only">{label}</DialogTitle>
+                    <img
+                        src={url}
+                        alt={label}
+                        className="max-h-[80dvh] max-w-full object-contain"
+                    />
+                </DialogContent>
+            </Dialog>
+        </>
     ) : (
         <span className={chip} title={label}>
             <FileText className="size-4 shrink-0 text-muted-foreground" />

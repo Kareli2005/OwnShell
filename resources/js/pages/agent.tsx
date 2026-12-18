@@ -32,6 +32,7 @@ import { useAttachments } from '@/components/agent/use-attachments';
 import { useGit } from '@/components/ide/use-git';
 import { useLayout } from '@/hooks/use-layout';
 import SideRail from '@/components/side-rail';
+import { useResize } from '@/components/ide/use-resize';
 import SlidePanel from '@/components/slide-panel';
 import AppLogo from '@/components/app-logo';
 import AppLogoIcon from '@/components/app-logo-icon';
@@ -102,6 +103,12 @@ export default function Agent({ projectName: name, environment, path }: Props) {
     const wide = () => desktop && window.innerWidth >= 1280;
     const [sidebar, setSidebar] = useState(docked);
     const [details, setDetails] = useState(wide);
+    const side = useResize(
+        'agent.panel',
+        480,
+        [288, 800],
+        (event) => window.innerWidth - event.clientX,
+    );
     const [shape, setShape] = useState({ layout, docked });
     const [panel, setPanel] = useState<'usage' | 'files' | 'changes'>('usage');
     const [away, setAway] = useState(false);
@@ -356,7 +363,7 @@ export default function Agent({ projectName: name, environment, path }: Props) {
 
     const chats = (
         <aside className="flex h-full min-h-0 flex-col border-r bg-sidebar">
-            <div className="flex items-center gap-1 border-b py-1 pr-2 pl-3 text-sm">
+            <div className="flex items-center gap-2 border-b py-1 pr-2 pl-3 text-sm">
                 {docked ? (
                     <>
                         <span className="flex-1 font-medium">Chats</span>
@@ -372,9 +379,18 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                         </Button>
                     </>
                 ) : (
-                    <SheetTitle className="flex h-11 items-center text-sm font-medium">
-                        Chats
-                    </SheetTitle>
+                    <>
+                        <a
+                            href={dashboard().url}
+                            aria-label="Dashboard"
+                            className="flex shrink-0 items-center"
+                        >
+                            <AppLogoIcon className="size-6" />
+                        </a>
+                        <SheetTitle className="flex h-11 items-center text-sm font-medium">
+                            Chats
+                        </SheetTitle>
+                    </>
                 )}
             </div>
             <div className="px-3 pt-3">
@@ -783,10 +799,16 @@ export default function Agent({ projectName: name, environment, path }: Props) {
                     <SlidePanel
                         open={details}
                         side="right"
-                        size={panel !== 'usage' ? '30rem' : '18rem'}
+                        size={`min(${side.value}px, 60vw)`}
                         className="max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10"
                     >
-                        <aside className="flex h-full flex-col border-l bg-background p-3">
+                        <aside className="relative flex h-full flex-col border-l bg-background p-3">
+                            <div
+                                role="separator"
+                                aria-orientation="vertical"
+                                className="absolute inset-y-0 -left-1 z-10 w-2 cursor-col-resize hover:bg-primary/20"
+                                onPointerDown={side.onPointerDown}
+                            />
                             {tabs}
                             <div className="min-h-0 flex-1 overflow-y-auto">
                                 {usage}
