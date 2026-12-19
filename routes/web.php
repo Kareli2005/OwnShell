@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AgentController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\DomainController;
 use App\Http\Controllers\EnvironmentController;
 use App\Http\Controllers\FileController;
 use App\Http\Controllers\FolderController;
@@ -58,6 +59,11 @@ Route::middleware(['auth', 'verified', 'two-factor'])->group(function () {
         Route::post('commit', 'commit')->name('commit');
         Route::post('checkout', 'checkout')->name('checkout');
         Route::post('sync', 'sync')->middleware('throttle:20,1')->name('sync');
+    });
+    Route::controller(DomainController::class)->prefix('api/projects/{environment}/{project}/domains')->name('domains.')->group(function () {
+        Route::get('/', 'index')->name('index');
+        Route::put('/', 'update')->middleware('throttle:20,1')->name('update');
+        Route::delete('/', 'destroy')->name('destroy');
     });
     Route::get('agent/{environment}/{project}', [AgentController::class, 'show'])->name('agent');
     Route::get('api/agent/{environment}/{project}/sessions', [AgentController::class, 'sessions'])->name('agent.sessions');

@@ -12,6 +12,8 @@ services:
       - ./sites:/etc/nginx/sites:ro
       - ./acme:/var/www/acme:ro
       - ./letsencrypt:/etc/letsencrypt:ro
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     networks:
       - proxy
     restart: unless-stopped

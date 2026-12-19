@@ -74,6 +74,11 @@ default HOST_UID "$(id -u "$SUDO_USER")"
 default HOST_GID "$(id -g "$SUDO_USER")"
 
 docker network inspect ownshell-proxy >/dev/null 2>&1 || docker network create ownshell-proxy
+if command -v ufw >/dev/null; then
+  subnet=$(docker network inspect ownshell-proxy -f '{{range .IPAM.Config}}{{.Subnet}}{{end}}')
+  gateway=$(docker network inspect bridge -f '{{range .IPAM.Config}}{{.Gateway}}{{end}}')
+  ufw allow from "$subnet" to "$gateway" port 1024:65535 proto tcp comment 'OwnShell project domains' >/dev/null
+fi
 install -d -m 700 /etc/ownshell
 install -d /var/lib/ownshell
 for folder in "$shared" "$shared/sites" "$shared/certs" "$shared/acme" "$shared/letsencrypt"; do

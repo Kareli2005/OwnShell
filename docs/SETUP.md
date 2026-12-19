@@ -110,6 +110,12 @@ Turn access by port off once the domain works: it is plain HTTP. If the domain s
 
 To set the domain during install, run `sudo sh scripts/setup.sh your.domain`.
 
+## Project domains
+
+The **Domain** tab of the agent sends a domain to a port that the project's app listens on, through the shared proxy, with plain HTTP or a Let's Encrypt certificate. Point the domain at the server first, and make the app listen on `0.0.0.0`: the proxy reaches it from Docker through `host.docker.internal`. Only the account that set a domain, or an admin, can change it.
+
+With UFW, `setup.sh` lets the proxy network reach ports 1024 to 65535 on the Docker host. Other incoming traffic stays blocked, so the app is reachable only through its domain. Installs from before project domains need `sudo sh scripts/setup.sh` once more.
+
 ## Several copies on one server
 
 Clone the repository again and run the same command. Each copy gets its own containers, database, keys, service, port and folders:
