@@ -29,13 +29,14 @@ try {
     }
 } catch {}
 
-process.umask(0o177);
-
 const shells = new PtyManager(process.env.SHELL || '/bin/bash');
 const agents = new AgentManager();
 const server = createWorkerServer(shells, agents, new PasswordGate(me.username));
+const umask = process.umask(0o177);
 
 server.listen(socket, async () => {
+    process.umask(umask);
+
     try {
         chmodSync(socket, 0o600);
 
