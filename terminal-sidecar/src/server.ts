@@ -4,6 +4,7 @@ import { WebSocketServer, type WebSocket } from 'ws';
 import { AgentManager } from './agent.ts';
 import { handleAgent } from './agentSocket.ts';
 import { Network, type NetworkInput } from './network.ts';
+import { Sites, type SiteInput } from './sites.ts';
 import type { PasswordGate } from './password.ts';
 import { PtyManager, type Listener } from './ptyManager.ts';
 import { rpcHandler, RpcError, runMethod, userMethods, type Methods, type Params } from './rpc.ts';
@@ -20,6 +21,7 @@ type BrokerOptions = {
     workers: Workers;
     stats?: SystemStats;
     network?: Network;
+    sites?: Sites;
     accounts?: typeof accountOf;
     listAccounts?: typeof listUsers;
 };
@@ -42,6 +44,7 @@ export function createServer({
     workers,
     stats = new SystemStats(),
     network = new Network(),
+    sites = new Sites(),
     accounts = accountOf,
     listAccounts = listUsers,
 }: BrokerOptions): Server {
@@ -61,7 +64,17 @@ export function createServer({
         }
     };
 
-    const own: Record<string, { admin?: boolean; user?: boolean; run: (params: Params) => unknown }> = {
+    const caller = (claims: TokenClaims) => {
+        const account = accounts(claims.user ?? '');
+
+        if (!account) {
+            throw new RpcError(401, 'Unknown account.');
+        }
+
+        return { name: account.name, admin: account.admin };
+    };
+
+    const own: Record<string, { admin?: boolean; user?: boolean; run: (params: Params, claims: TokenClaims) => unknown }> = {
         'auth.verify': {
             run: async ({ username, password }) => {
                 const account = accounts(String(username ?? ''));
@@ -83,6 +96,9 @@ export function createServer({
         'system.stats': { user: true, run: () => stats.current() },
         'network.status': { admin: true, run: () => network.status() },
         'network.apply': { admin: true, run: (params) => network.apply(params as unknown as NetworkInput) },
+        'sites.list': { user: true, run: ({ path }) => sites.list(String(path ?? '')) },
+        'sites.save': { user: true, run: (params, claims) => sites.save(caller(claims), params as unknown as SiteInput) },
+        'sites.remove': { user: true, run: ({ domain }, claims) => sites.remove(caller(claims), String(domain ?? '')) },
         'users.list': {
             admin: true,
             run: () => listAccounts().map((user) => ({ name: user.name, uid: user.uid, admin: user.admin, ready: workers.ready(user) })),
@@ -108,7 +124,7 @@ export function createServer({
                     identity(claims.user);
                 }
 
-                return handler.run(params);
+                return handler.run(params, claims);
             }
 
             if (method.startsWith('auth.') || method.startsWith('account.')) {

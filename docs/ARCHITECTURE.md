@@ -20,7 +20,7 @@ No process runs as root while the app runs. See [SETUP.md](SETUP.md#accounts-and
 ## Requests
 
 - Laravel signs each RPC call with an HMAC token (60 seconds) that names the account (`user` claim). Browser WebSockets use the same kind of token plus the project folder.
-- Broker methods are anonymous (`auth.verify`, `account.get`), user (`system.stats`) or admin (`network.*`, `users.list`). All other methods go to the worker of the account in the token.
+- Broker methods are anonymous (`auth.verify`, `account.get`), user (`system.stats`, `sites.*`) or admin (`network.*`, `users.list`). All other methods go to the worker of the account in the token.
 - The broker connects to `/run/ownshell/<name>/<account>.sock` and trusts it only if the socket file belongs to that account's uid. The directory is sticky, so other accounts can not replace the file.
 - A missing socket gives `409 NOT_RUNNING`: the account has not joined, or its worker stopped.
 
@@ -28,7 +28,7 @@ No process runs as root while the app runs. See [SETUP.md](SETUP.md#accounts-and
 
 - `app/`, `routes/`, `database/`: Laravel. `app/Services` holds the server calls (`ServerAgent`), accounts (`Accounts`, `SystemAuthenticator`, `SetupCode`), projects and the agent. Middleware `EnsureAccount`, `EnsureAdmin` and `RequireAdminTwoFactor` guard the routes.
 - `resources/js/`: Inertia pages and components.
-- `terminal-sidecar/src/`: `index.ts` (broker entry), `server.ts` (broker and worker servers), `worker.ts` (worker entry), `rpc.ts` (user methods), `workers.ts` (broker to worker calls), `users.ts` and `password.ts` (accounts and PAM), `agent*.ts`, `ptyManager.ts`, `uploads.ts`, `folders.ts`, `stats.ts`, `usage.ts`.
+- `terminal-sidecar/src/`: `index.ts` (broker entry), `server.ts` (broker and worker servers), `worker.ts` (worker entry), `rpc.ts` (user methods), `workers.ts` (broker to worker calls), `users.ts` and `password.ts` (accounts and PAM), `proxy.ts`, `network.ts` and `sites.ts` (the shared Nginx proxy, the OwnShell domain and project domains), `agent*.ts`, `ptyManager.ts`, `uploads.ts`, `folders.ts`, `stats.ts`, `usage.ts`.
 - `scripts/`: `setup.sh`, `install-server-terminal.sh`, `join.sh`, `deploy.sh`.
 - `docker/`: app image, proxy and init.
 

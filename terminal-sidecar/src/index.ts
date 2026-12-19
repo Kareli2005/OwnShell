@@ -1,6 +1,7 @@
 import { join } from 'node:path';
 import { INSTANCE } from './instance.ts';
 import { Network } from './network.ts';
+import { docker, Proxy } from './proxy.ts';
 import { createServer } from './server.ts';
 import { Workers } from './workers.ts';
 
@@ -15,14 +16,13 @@ if (secret.length < 32) {
     throw new Error('Set TERMINAL_SIGNING_SECRET (32+ characters).');
 }
 
-const network = new Network();
-setInterval(() => network.renew().catch((error) => console.error(error.message)), 12 * 60 * 60 * 1000);
+const proxy = new Proxy('/var/lib/ownshell/proxy', docker);
+setInterval(() => proxy.renew().catch((error) => console.error(error.message)), 12 * 60 * 60 * 1000);
 createServer({
     host: env.TERMINAL_SIDECAR_HOST ?? '127.0.0.1',
     port: Number(env.TERMINAL_SIDECAR_PORT ?? 3001),
     secret,
     workers: new Workers(env.OWNSHELL_RUNTIME_DIR ?? join('/run/ownshell', INSTANCE)),
-    network,
 });
 
 process.on('SIGTERM', () => process.exit(0));

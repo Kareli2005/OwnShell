@@ -4,6 +4,7 @@ import {
     Code,
     Files,
     Gauge,
+    Globe,
     Menu,
     Pencil,
     PanelLeftClose,
@@ -21,6 +22,7 @@ import ChatSkeleton from '@/components/agent/chat-skeleton';
 import ChatList from '@/components/agent/chat-list';
 import Composer from '@/components/agent/composer';
 import CopyButton from '@/components/agent/copy-button';
+import DomainPanel from '@/components/agent/domain-panel';
 import FilesPanel from '@/components/agent/files-panel';
 import Markdown from '@/components/agent/markdown';
 import { modelName } from '@/components/agent/model-menu';
@@ -49,6 +51,8 @@ import { uuid } from '@/lib/browser';
 import { cn } from '@/lib/utils';
 import { dashboard, ide } from '@/routes';
 import { sessions as sessionsRoute } from '@/routes/agent';
+
+type Panel = 'usage' | 'files' | 'changes' | 'domain';
 
 type Props = {
     projectName: string;
@@ -123,7 +127,7 @@ export default function Agent({
         (event) => window.innerWidth - event.clientX,
     );
     const [shape, setShape] = useState({ layout, docked });
-    const [panel, setPanel] = useState<'usage' | 'files' | 'changes'>('usage');
+    const [panel, setPanel] = useState<Panel>('usage');
     const [away, setAway] = useState(false);
     const [branchError, setBranchError] = useState('');
     const chat = useAgent(project, chatId);
@@ -353,7 +357,7 @@ export default function Agent({
                                     <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="-mr-1.5 size-7 text-muted-foreground transition-[color,box-shadow,opacity] opacity-0 group-hover/sent:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
+                                        className="-mr-1.5 size-7 text-muted-foreground opacity-0 transition-[color,box-shadow,opacity] group-hover/sent:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
                                         aria-label="Edit and send again"
                                         title="Edit and send again"
                                         onClick={() => edit(item.text ?? '')}
@@ -371,7 +375,7 @@ export default function Agent({
                         <Markdown text={item.text ?? ''} />
                         <CopyButton
                             text={() => item.text ?? ''}
-                            className="mt-1 -ml-1.5 transition-[color,box-shadow,opacity] opacity-0 group-hover/reply:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
+                            className="mt-1 -ml-1.5 opacity-0 transition-[color,box-shadow,opacity] group-hover/reply:opacity-100 focus-visible:opacity-100 pointer-coarse:size-10 pointer-coarse:opacity-100"
                         />
                     </div>
                 );
@@ -521,7 +525,19 @@ export default function Agent({
                         <Button
                             size="sm"
                             variant="outline"
-                            className="col-span-2 h-11 justify-start"
+                            className="h-11 justify-start"
+                            onClick={() => {
+                                setSidebar(false);
+                                toggle('domain');
+                            }}
+                        >
+                            <Globe />
+                            Domain
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant="outline"
+                            className="h-11 justify-start"
                             asChild
                         >
                             <a href={ide(project).url}>
@@ -541,7 +557,7 @@ export default function Agent({
         </aside>
     );
 
-    const toggle = (next: 'usage' | 'files' | 'changes') => {
+    const toggle = (next: Panel) => {
         if (details && panel === next) {
             setDetails(false);
         } else {
@@ -550,7 +566,7 @@ export default function Agent({
         }
     };
 
-    const names = ['usage', 'files', 'changes'] as const;
+    const names: Panel[] = ['usage', 'files', 'changes', 'domain'];
     const tabs = (
         <div
             className="relative mb-3 flex gap-1 rounded-lg bg-muted p-1 text-sm"
@@ -558,8 +574,9 @@ export default function Agent({
         >
             <span
                 aria-hidden
-                className="absolute inset-y-1 left-1 w-[calc((100%-1.5rem)/3)] rounded-md bg-background shadow-sm transition-transform"
+                className="absolute inset-y-1 left-1 rounded-md bg-background shadow-sm transition-transform"
                 style={{
+                    width: `calc((100% - ${0.5 + (names.length - 1) * 0.25}rem) / ${names.length})`,
                     transform: `translateX(calc(${names.indexOf(panel)} * (100% + 0.25rem)))`,
                 }}
             />
@@ -594,6 +611,8 @@ export default function Agent({
                 marks={git.marks}
                 onRefresh={() => setRevision((value) => value + 1)}
             />
+        ) : panel === 'domain' ? (
+            <DomainPanel project={project} />
         ) : panel === 'changes' ? (
             <FilesPanel
                 project={project}
@@ -723,6 +742,20 @@ export default function Agent({
                             onClick={() => toggle('files')}
                         >
                             <Files />
+                        </Button>
+                        <Button
+                            size="sm"
+                            variant={
+                                details && panel === 'domain'
+                                    ? 'secondary'
+                                    : 'outline'
+                            }
+                            className="pointer-coarse:h-10"
+                            aria-pressed={details && panel === 'domain'}
+                            aria-label="Domain"
+                            onClick={() => toggle('domain')}
+                        >
+                            <Globe />
                         </Button>
                         <Button
                             size="sm"
@@ -959,6 +992,7 @@ export default function Agent({
                                     usage: 'Usage',
                                     files: 'Files',
                                     changes: 'Changes',
+                                    domain: 'Domain',
                                 }[panel]
                             }
                         </SheetTitle>

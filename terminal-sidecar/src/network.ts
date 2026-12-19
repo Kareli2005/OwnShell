@@ -1,9 +1,8 @@
-import { execFile } from 'node:child_process';
 import { createPrivateKey, X509Certificate } from 'node:crypto';
-import { access, constants, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import { access, constants, mkdir, rm, writeFile } from 'node:fs/promises';
 import { createServer } from 'node:net';
 import { dirname, join, resolve } from 'node:path';
-import { promisify } from 'node:util';
+import { DOMAIN, docker, EMAIL, Proxy, read, type Run } from './proxy.ts';
 
 export type Tls = 'self' | 'custom' | 'letsencrypt';
 
@@ -21,8 +20,6 @@ export type NetworkInput = NetworkSettings & { certificate?: string; key?: strin
 
 export type NetworkStatus = NetworkSettings & { available: boolean; applying: boolean; error: string | null };
 
-type Run = (args: string[], cwd: string) => Promise<unknown>;
-
 type Options = {
     repo?: string;
     shared?: string;
@@ -32,20 +29,6 @@ type Options = {
     isFree?: (port: number) => Promise<boolean>;
 };
 
-const DOMAIN = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
-const EMAIL = /^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$/;
-
-/** Run docker without the service's own settings, which would override the .env files. */
-const docker: Run = (args, cwd) =>
-    promisify(execFile)('docker', args, {
-        cwd,
-        env: { PATH: process.env.PATH, HOME: process.env.HOME },
-        timeout: 5 * 60_000,
-        maxBuffer: 16 * 1024 * 1024,
-    }).catch((error: { stderr?: string; message: string }) => {
-        throw new Error((error.stderr?.trim() || error.message).split('\n').slice(-3).join(' ').slice(0, 500));
-    });
-
 const listenable = (port: number) =>
     new Promise<boolean>((done) => {
         const server = createServer()
@@ -53,8 +36,6 @@ const listenable = (port: number) =>
             .once('listening', () => server.close(() => done(true)))
             .listen(port, '0.0.0.0');
     });
-
-const read = (path: string) => readFile(path, 'utf8').catch(() => null);
 
 const parse = (text: string | null): Record<string, string> =>
     Object.fromEntries([...(text ?? '').matchAll(/^([A-Z_]+)=(.*)$/gm)].map(([, name, value]) => [name, value.trim()]));
@@ -76,6 +57,7 @@ export class Network {
     private shared: string;
     private instance: string;
     private run: Run;
+    private proxy: Proxy;
     private delay: number;
     private isFree: (port: number) => Promise<boolean>;
     private applying = false;
@@ -86,6 +68,7 @@ export class Network {
         this.shared = shared ?? '/var/lib/ownshell/proxy';
         this.instance = instance ?? process.env.OWNSHELL_INSTANCE ?? '';
         this.run = run ?? docker;
+        this.proxy = new Proxy(this.shared, this.run);
         this.delay = delay ?? 1500;
         this.isFree = isFree ?? listenable;
     }
@@ -212,12 +195,8 @@ export class Network {
     }
 
     private async checkDomain(domain: string): Promise<void> {
-        const folder = join(this.shared, 'sites');
-
-        for (const name of await readdir(folder)) {
-            if (name !== `${this.instance}.conf` && (await read(join(folder, name)))?.includes(`server_name ${domain};`)) {
-                throw new Error('Another copy of OwnShell already uses this domain.');
-            }
+        if (await this.proxy.taken(domain, (name) => name === `${this.instance}.conf`)) {
+            throw new Error('Another copy of OwnShell or a project already uses this domain.');
         }
     }
 
@@ -286,20 +265,16 @@ export class Network {
         );
         await writeFile(this.ports, assign(ports, { HTTP_PORT: httpPort, HTTPS_PORT: httpsPort }));
 
-        const certified = tls === 'letsencrypt' && (await read(this.issued(domain))) !== null;
+        const certified = tls === 'letsencrypt' && (await read(this.proxy.issued(domain))) !== null;
 
         await this.writeSite(input, certified);
         await this.restart(domain);
 
         if (tls === 'letsencrypt') {
-            await this.issue(domain, email);
+            await this.proxy.issue(domain, email);
             await this.writeSite(input, true);
-            await this.reload();
+            await this.proxy.reload();
         }
-    }
-
-    private issued(domain: string): string {
-        return join(this.shared, 'letsencrypt', 'renewal', `${domain}.conf`);
     }
 
     private async writeSite({ domain, httpsPort, tls }: NetworkInput, certified: boolean): Promise<void> {
@@ -343,52 +318,14 @@ ${secure ? `        if ($scheme = http) {\n            return 301 https://${targ
         );
     }
 
-    private async issue(domain: string, email: string): Promise<void> {
-        await this.run(
-            [
-                'run', '--rm',
-                '-v', `${join(this.shared, 'letsencrypt')}:/etc/letsencrypt`,
-                '-v', `${join(this.shared, 'acme')}:/var/www/acme`,
-                'certbot/certbot', 'certonly', '--webroot', '-w', '/var/www/acme',
-                '-d', domain, '--cert-name', domain, '-m', email, '--agree-tos', '-n', '--keep-until-expiring',
-            ],
-            this.shared,
-        );
-    }
-
-    /** Renew Let's Encrypt certificates that are close to running out. */
-    async renew(): Promise<void> {
-        const { available, tls, domain } = await this.status();
-
-        if (!available || this.applying || tls !== 'letsencrypt' || domain === '') {
-            return;
-        }
-
-        await this.run(
-            [
-                'run', '--rm',
-                '-v', `${join(this.shared, 'letsencrypt')}:/etc/letsencrypt`,
-                '-v', `${join(this.shared, 'acme')}:/var/www/acme`,
-                'certbot/certbot', 'renew',
-            ],
-            this.shared,
-        );
-        await this.reload();
-    }
-
     private async restart(domain: string): Promise<void> {
         await this.run(['compose', 'up', '-d', '--no-deps', 'nginx'], this.repo);
 
         if (domain !== '') {
-            await this.run(['compose', 'up', '-d'], this.shared);
-            await this.reload();
+            await this.proxy.up();
+            await this.proxy.reload();
         } else {
-            await this.reload().catch(() => {});
+            await this.proxy.reload().catch(() => {});
         }
-    }
-
-    private async reload(): Promise<void> {
-        await this.run(['compose', 'exec', '-T', 'nginx', 'nginx', '-t'], this.shared);
-        await this.run(['compose', 'exec', '-T', 'nginx', 'nginx', '-s', 'reload'], this.shared);
     }
 }

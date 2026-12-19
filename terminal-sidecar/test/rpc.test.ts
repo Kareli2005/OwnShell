@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
-import { mkdtemp, readdir, symlink, readFile, realpath, rm, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, symlink, readFile, realpath, rm, writeFile } from 'node:fs/promises';
 import { homedir, tmpdir, userInfo } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
@@ -10,6 +10,7 @@ import { holdsOwnShell } from '../src/folders.ts';
 import { PasswordGate } from '../src/password.ts';
 import { PtyManager } from '../src/ptyManager.ts';
 import { createServer, createWorkerServer } from '../src/server.ts';
+import { Sites } from '../src/sites.ts';
 import { Workers } from '../src/workers.ts';
 
 const secret = 's'.repeat(32);
@@ -18,11 +19,15 @@ const account = (name: string, admin: boolean) =>
     name === me.username || name === 'bob' ? { name, uid: name === 'bob' ? me.uid + 1 : me.uid, gid: me.gid, home: me.homedir, shell: '/bin/bash', admin } : null;
 let admin = true;
 const sockets = await mkdtemp(join(tmpdir(), 'ownshell-run-'));
+const proxy = await mkdtemp(join(tmpdir(), 'ownshell-proxy-'));
+await mkdir(join(proxy, 'sites'));
+await writeFile(join(proxy, 'compose.yaml'), 'extra_hosts: ["host.docker.internal:host-gateway"]\n');
 const server = createServer({
     host: '127.0.0.1',
     port: 0,
     secret,
     workers: new Workers(sockets),
+    sites: new Sites({ shared: proxy, instance: 'main', run: async () => {} }),
     accounts: (name) => account(name, admin),
     listAccounts: () => [{ name: me.username, uid: me.uid, gid: me.gid, home: me.homedir, shell: '/bin/bash', admin }],
 });
@@ -45,6 +50,7 @@ after(async () => {
     worker.close();
     await rm(base, { recursive: true });
     await rm(sockets, { recursive: true, force: true });
+    await rm(proxy, { recursive: true, force: true });
 });
 
 async function call(method: string, params: object = {}, aud = 'rpc', user: string | null = me.username) {
@@ -249,4 +255,18 @@ test('a socket that another account made is not trusted, and a stopped worker is
     worker.listen(join(sockets, `${me.username}.sock`));
     await once(worker, 'listening');
     assert.equal((await call('projects.list', { folder: base })).status, 200);
+});
+
+test('project domains belong to the account that set them, and admins may change any', async () => {
+    admin = false;
+    const site = { path: '/srv/shop', domain: 'shop.example.com', port: 3000, tls: 'http', email: '' };
+
+    assert.equal((await call('sites.save', site)).body.result.owner, me.username);
+    assert.match((await call('sites.save', { ...site, port: 4000 }, 'rpc', 'bob')).body.message!, new RegExp(`Only ${me.username} or an admin`));
+    assert.deepEqual((await call('sites.list', { path: '/srv/shop' }, 'rpc', 'bob')).body.result.sites.map((item: { port: number }) => item.port), [3000]);
+
+    admin = true;
+    assert.equal((await call('sites.remove', { domain: 'shop.example.com' }, 'rpc', 'bob')).status, 200);
+    assert.deepEqual((await call('sites.list', { path: '/srv/shop' })).body.result.sites, []);
+    assert.equal((await call('sites.list', { path: '/srv/shop' }, 'rpc', 'nobody')).status, 401);
 });
